@@ -1,11 +1,13 @@
 import * as T from "three";
+import { hairstyle } from "./hairstyle";
+import { costume } from "./costume";
 import { portrait } from "./face";
 export function createPrincess(p) {
   const root = new T.Group();
   const { skin, hair, dress, eyes } = p,
     gold = "#ffcd83",
     black = "#24152f",
-    accent = "#ec538c";
+    style = p.styleId ?? 0;
   const materials = new Map();
   function add(geo, color, x = 0, y = 0, z = 0) {
     if (!materials.has(color))
@@ -76,30 +78,35 @@ export function createPrincess(p) {
     hip = (1.17 * body * p.hips) / 92,
     bust = p.bust / 88;
   const end = 5.2 + (p.arm / 55) * 2.15;
+  const upperCovered = style === 2 || style === 5;
   loft(skin, [
     [1.64, 0.34, 0.32],
     [2.23, 0.36, 0.35],
     [2.45, 0.59, 0.42],
-    [2.64, 1.35 * body, 0.51],
-    [2.9, 1.39 * body, 0.56],
+    [2.64, upperCovered ? 1.13 * body : 1.35 * body, 0.51],
+    [2.9, upperCovered ? 1.12 * body : 1.39 * body, 0.56],
     [3.3, 1, 0.5],
   ]);
-  loft(black, [
-    [2.07, 0.357, 0.356],
-    [2.23, 0.38, 0.371],
-  ]);
-  for (const y of [2.07, 2.22])
-    loft(gold, [
-      [y, 0.384, 0.376],
-      [y + 0.018, 0.384, 0.376],
+  if (style === 0 || style === 3) {
+    loft(style === 3 ? dress : black, [
+      [2.07, 0.357, 0.356],
+      [2.23, 0.38, 0.371],
     ]);
-  bead(gold, 0, 2.26, 0.4, 0.109, 0.145, 0.05);
-  bead(eyes, 0, 2.27, 0.436, 0.077, 0.105, 0.046);
+    for (const y of [2.07, 2.22])
+      loft(gold, [
+        [y, 0.384, 0.376],
+        [y + 0.018, 0.384, 0.376],
+      ]);
+    bead(gold, 0, 2.26, 0.4, 0.109, 0.145, 0.05);
+    bead(eyes, 0, 2.27, 0.436, 0.077, 0.105, 0.046);
+  }
   const neckline = (v, a, t) => {
     v.y +=
       (0.27 * Math.exp(-a * a * 12) - 0.17 * Math.sin(a) ** 2) * (1 - t) ** 6;
   };
   const chest = 1.14 * body * bust;
+  const tools = { loft, bead, cord, gem, gold, add };
+  const sizes = { body, waist, hip, chest, end };
   loft(
     dress,
     [
@@ -116,43 +123,45 @@ export function createPrincess(p) {
       [11.41, 0.01, 0.01],
     ],
     (v, a, t) => {
-      neckline(v, a, t);
+      if (!upperCovered) neckline(v, a, t);
       const f = 1 + Math.max(0, v.y - 6) * 0.012 * Math.cos(a * 18);
       v.x *= f;
       v.z *= f;
     },
   );
-  for (const [dy, color, size] of [
-    [0, black, 0.087],
-    [0.072, gold, 0.019],
-    [0.115, gold, 0.01],
-  ]) {
-    const points = Array.from({ length: 65 }, (_, i) => {
-      const a = (i * Math.PI) / 32;
-      return [
+  if (!upperCovered) {
+    for (const [dy, color, size] of [
+      [0, style === 0 ? black : "#fff4e6", 0.087],
+      [0.072, gold, 0.019],
+      [0.115, gold, 0.01],
+    ]) {
+      const points = Array.from({ length: 65 }, (_, i) => {
+        const a = (i * Math.PI) / 32;
+        return [
+          chest * Math.sin(a),
+          2.99 +
+            dy +
+            0.27 * Math.exp(-12 * Math.min(a, 2 * Math.PI - a) ** 2) -
+            0.17 * Math.sin(a) ** 2,
+          0.12 + (0.72 + dy) * Math.cos(a),
+        ];
+      });
+      cord(color, size, ...points);
+    }
+    for (let i = 0; i < 56; i++) {
+      let a = (i * Math.PI) / 28;
+      bead(
+        gold,
         chest * Math.sin(a),
-        2.99 +
-          dy +
+        3 +
           0.27 * Math.exp(-12 * Math.min(a, 2 * Math.PI - a) ** 2) -
           0.17 * Math.sin(a) ** 2,
-        0.12 + (0.72 + dy) * Math.cos(a),
-      ];
-    });
-    cord(color, size, ...points);
+        0.105 + 0.81 * Math.cos(a),
+        0.024,
+      );
+    }
   }
-  for (let i = 0; i < 56; i++) {
-    let a = (i * Math.PI) / 28;
-    bead(
-      gold,
-      chest * Math.sin(a),
-      3 +
-        0.27 * Math.exp(-12 * Math.min(a, 2 * Math.PI - a) ** 2) -
-        0.17 * Math.sin(a) ** 2,
-      0.105 + 0.81 * Math.cos(a),
-      0.024,
-    );
-  }
-  loft(black, [
+  loft([black, "#1a3446", dress, "#fff1ee", "#573070", dress][style], [
     [4.33, waist + 0.11, 0.572],
     [4.75, waist + 0.05, 0.55],
     [5.12, waist + 0.2, 0.605],
@@ -167,25 +176,30 @@ export function createPrincess(p) {
     add(new T.OctahedronGeometry(0.73 * r), eyes, x, y, z + 0.34 * r).scale.y =
       1.42;
   }
-  gem(0, 4.75, 0.59, 0.225);
-  gem(0, 3.35, 1, 0.16);
-  const length = 3.4 + p.length * 0.04;
-  loft(
-    hair,
-    [
-      [-0.09, 0.1, 0.08, 0, -0.12],
-      [0.47, 0.99, 0.8, 0, -0.23],
-      [1.5, 1.07, 0.68, 0, -0.49],
-      [2.5, 1.26, 0.47, 0, -0.72],
-      [length * 0.85, 1.55, 0.45, 0, -0.97],
-      [length, 1.48, 0.2, 0, -1.1],
-    ],
-    (v, a, t) => {
-      v.y -= t ** 6 * (0.38 + 0.36 * Math.cos(a * 15));
-      v.x += 0.07 * Math.sin(v.y * 3);
-      v.z += 0.04 * Math.cos(18 * a);
-    },
-  );
+  if (style !== 2 && style !== 5) gem(0, 4.75, 0.59, 0.225);
+  if (style === 0 || style === 1 || style === 4) gem(0, 3.35, 1, 0.16);
+  if (style !== 0) {
+    hairstyle(p, tools);
+    costume(p, tools, sizes);
+  } else {
+    const length = 3.4 + p.length * 0.04;
+    loft(
+      hair,
+      [
+        [-0.09, 0.1, 0.08, 0, -0.12],
+        [0.47, 0.99, 0.8, 0, -0.23],
+        [1.5, 1.07, 0.68, 0, -0.49],
+        [2.5, 1.26, 0.47, 0, -0.72],
+        [length * 0.85, 1.55, 0.45, 0, -0.97],
+        [length, 1.48, 0.2, 0, -1.1],
+      ],
+      (v, a, t) => {
+        v.y -= t ** 6 * (0.38 + 0.36 * Math.cos(a * 15));
+        v.x += 0.07 * Math.sin(v.y * 3);
+        v.z += 0.04 * Math.cos(18 * a);
+      },
+    );
+  }
   loft(portrait(p), [
     [0.01, 0.08, 0.1],
     [0.37, 0.78, 0.77],
@@ -213,7 +227,12 @@ export function createPrincess(p) {
     const shoulder = s * 1.35 * body;
     loft(skin, [
       [2.58, 0.025, 0.03, shoulder * 0.92],
-      [2.81, 0.325, 0.335, shoulder],
+      [
+        2.81,
+        upperCovered ? 0.22 : 0.325,
+        upperCovered ? 0.22 : 0.335,
+        shoulder,
+      ],
       [3.33, 0.3, 0.31, shoulder + s * 0.15],
       [4.94, 0.207, 0.21, shoulder + s * 0.49],
       [end, 0.143, 0.15, shoulder + s * 0.35, 0.31],
@@ -242,6 +261,7 @@ export function createPrincess(p) {
       0.155,
       0.073,
     ).rotation.z = s * 0.5;
+    if (style !== 0) continue;
     loft(black, [
       [3.02, 0.32, 0.34, shoulder + s * 0.12],
       [3.31, 0.41, 0.41, shoulder + s * 0.16],

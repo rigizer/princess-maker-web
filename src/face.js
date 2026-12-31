@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
-export function portrait({ skin, eyes, age, mood }) {
+export function portrait({ skin, eyes, age, mood, styleId = 0 }) {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
   canvas.height = 800;
@@ -35,7 +35,8 @@ export function portrait({ skin, eyes, age, mood }) {
       path("M" + (156 + i * 14) + " 530l-6 13", "#d5697199", 2);
     path("M55 367Q140 306 237 347Q140 325 66 375Z", "#4b2538");
     c.translate(0, 451);
-    c.scale(1, 1 - (age - 20) * 0.006);
+    const openness = [1, 0.87, 1.04, 1.12, 0.97, 0.84][styleId];
+    c.scale(1, openness - (age - 20) * 0.006);
     c.translate(0, -451);
     if (mood === 2 || (mood === 1 && side === 1))
       path(
