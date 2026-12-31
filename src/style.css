@@ -271,7 +271,7 @@ input::-moz-range-thumb {
   padding: 0;
   min-height: 0;
   border-radius: 50%;
-  width: 10%;
+  width: min(9%, 32px);
   aspect-ratio: 1;
 }
 .palette .selected {
@@ -343,7 +343,7 @@ canvas:active {
   main {
     --shift: 50%;
     display: grid;
-    grid-template-rows: 57px 1fr 64px min(35dvh, 340px);
+    grid-template-rows: 57px 1fr 64px min(43dvh, 416px);
   }
   header,
   nav,
@@ -494,15 +494,21 @@ canvas:active {
   height: auto;
 }
 @media (max-width: 900px) and (orientation: portrait), (max-width: 720px) {
-  main {
-    grid-template-rows: 57px 1fr 64px min(39dvh, 350px);
-  }
   .field {
-    min-height: 47px;
-    padding-top: 3px;
+    min-height: 42px;
+    padding-top: 2px;
+  }
+  input {
+    margin: 10px 0 8px;
+  }
+  .field:has(.palette[data-field="skin"]) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 16px;
+    align-items: center;
   }
   .palette {
-    margin: 8px 3px;
+    margin: 5px 4px;
   }
 }
 @media (max-width: 720px) and (orientation: landscape) {
@@ -537,5 +543,87 @@ canvas:active {
   }
   article {
     display: block;
+  }
+}
+.gallery {
+  margin: 0 6%;
+  padding: 14px 0 12px;
+  border-bottom: 1px solid #edb7ca35;
+}
+.gallery-caption,
+.portraits {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.gallery-caption {
+  color: #edc1d2;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.gallery-caption strong {
+  color: #ffe1a6;
+  font-size: 14px;
+}
+.portraits button {
+  padding: 0;
+  min-height: 0;
+  width: min(14.5%, 52px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border-color: #f2c79161;
+}
+.portraits svg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.portraits button[aria-pressed="true"] {
+  outline: 2px solid #ffce89;
+  outline-offset: 2px;
+  box-shadow: 0 0 16px #ff8da689;
+}
+.portraits button:hover {
+  transform: translateY(-2px);
+}
+h2 {
+  padding: 14px 0;
+  font-size: 18px;
+}
+@media (min-width: 901px) and (max-height: 870px) {
+  .field {
+    min-height: clamp(46px, 12%, 80px);
+    padding-top: 3px;
+  }
+  footer {
+    padding: 12px 0;
+  }
+}
+@media (max-width: 900px) and (orientation: portrait), (max-width: 720px) {
+  .gallery {
+    margin: 0 5%;
+    padding: 7px 0 9px;
+  }
+  .gallery-caption {
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .gallery-caption strong {
+    font-size: 13px;
+  }
+  .portraits button {
+    width: min(14%, 46px);
+  }
+}
+@media (orientation: landscape) and (max-height: 590px) {
+  .gallery {
+    padding: 6px 0 7px;
+  }
+  .gallery-caption {
+    font-size: 11px;
+    margin-bottom: 5px;
+  }
+  .gallery-caption strong {
+    font-size: 12px;
   }
 }
