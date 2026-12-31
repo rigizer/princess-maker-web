@@ -1,0 +1,300 @@
+import React, { useState, useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Dices,
+  RotateCcw,
+  Globe,
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Undo2,
+  Redo2,
+  Plus,
+  Minus,
+  Orbit,
+  Check,
+  ChevronDown,
+  MoonStar,
+} from "lucide-react";
+import { Stage } from "./Stage";
+import "@fontsource/great-vibes/latin-400.css";
+
+import "./style.css";
+import { StyleGallery } from "./StyleGallery";
+import {
+  languages,
+  fields,
+  tabs,
+  preset,
+  randomize,
+  restore,
+} from "./customization";
+const Sky = React.memo(function Sky() {
+  return (
+    <div className="sky">
+      <svg viewBox="-300 -300 600 600">
+        {[211, 219, 262, 267, 287].map((r) => (
+          <circle key={r} r={r} />
+        ))}
+        {Array.from({ length: 48 }, (_, i) => (
+          <g key={i} transform={"rotate(" + i * 7.5 + ")"}>
+            <path d="M0 -263V-251" />
+            {i % 4 === 0 ? (
+              <>
+                <path
+                  d="M0 -290 Q3 -267 14 -265 Q2 -263 0 -240 Q-2 -263 -14 -265 Q-3 -267 0 -290Z"
+                  fill="#ffdfa8"
+                />
+                <path d="M0 -248 Q27 -214 62 -233L0 -184L-62 -233Q-27 -214 0 -248" />
+              </>
+            ) : (
+              <circle cy="-279" r="1" />
+            )}
+          </g>
+        ))}
+      </svg>
+      {Array.from({ length: 150 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: ((i * 61.803) % 100) + "%",
+            top: ((i * i * 17.37) % 100) + "%",
+            fontSize: i % 8 ? 4 + (i % 4) : 14 + (i % 11),
+            opacity: 0.32 + (i % 6) * 0.12,
+          }}
+        >
+          ✦
+        </i>
+      ))}
+    </div>
+  );
+});
+function App() {
+  const [lang, setLang] = useState(
+    localStorage.lang in languages ? localStorage.lang : "ko",
+  );
+  const t = { ...languages.en, ...languages[lang] };
+  const [tab, select] = useState(0),
+    [angle, setAngle] = useState(0),
+    [zoom, setZoom] = useState(6.95),
+    [auto, spin] = useState(false);
+  const [history, set] = useState(() => [restore(localStorage.princess)]),
+    [index, go] = useState(0);
+  const p = history[index],
+    [title, Icon, keys] = tabs[tab];
+  const [snapshot, saveSnapshot] = useState(() => localStorage.princess);
+  const saved = JSON.stringify(p) === snapshot;
+
+  const sliding = useRef(false);
+  function edit(next, continuous = false) {
+    if (continuous && sliding.current) {
+      set((old) => [...old.slice(0, -1), next]);
+      return;
+    }
+    sliding.current = continuous;
+    const list = [...history.slice(0, index + 1), next].slice(-100);
+    set(list);
+    go(list.length - 1);
+  }
+  function rotate(value) {
+    spin(false);
+    setAngle(((value % 360) + 360) % 360);
+  }
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    localStorage.lang = lang;
+  }, [lang]);
+  useEffect(() => {
+    if (auto) {
+      const id = setInterval(() => setAngle((v) => (v + 1) % 360), 35);
+      return () => clearInterval(id);
+    }
+  }, [auto]);
+  return (
+    <main>
+      <Sky />
+      <header>
+        <div className="brand">
+          <MoonStar />{" "}
+          <div>
+            Luna Atelier<small>PRINCESS MAKER</small>
+          </div>
+        </div>
+        <div className="actions">
+          <label>
+            <Globe />
+            {t.name}
+            <ChevronDown />
+            <select
+              aria-label={t.language}
+              value={lang}
+              onChange={(e) => setLang(e.target.value)}
+            >
+              {Object.entries(languages).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="primary"
+            onClick={() => {
+              localStorage.princess = JSON.stringify(p);
+              saveSnapshot(localStorage.princess);
+            }}
+          >
+            {saved ? <Check /> : <Bookmark />}
+            {saved ? t.saved : t.save}
+          </button>
+        </div>
+      </header>
+      <section>
+        <Stage settings={p} angle={angle} zoom={zoom} rotate={rotate} />
+        <div className="dock">
+          <div>
+            <button
+              title={t.undo}
+              disabled={!index}
+              onClick={() => go(index - 1)}
+            >
+              <Undo2 />
+            </button>
+            <button
+              title={t.redo}
+              disabled={index === history.length - 1}
+              onClick={() => go(index + 1)}
+            >
+              <Redo2 />
+            </button>
+          </div>
+          <div>
+            <button onClick={() => rotate(angle - 30)} aria-label="-30°">
+              <ChevronLeft />
+            </button>
+            <button
+              className={auto ? "on" : ""}
+              title={t.spin}
+              onClick={() => spin(!auto)}
+            >
+              <Orbit />
+              {angle}°
+            </button>
+            <button onClick={() => rotate(angle + 30)} aria-label="+30°">
+              <ChevronRight />
+            </button>
+          </div>
+          <div>
+            <button
+              title={t.zoom + " −"}
+              onClick={() => setZoom(Math.min(16, zoom + 1.5))}
+            >
+              <Minus />
+            </button>
+            <button
+              title={t.zoom + " +"}
+              onClick={() => setZoom(Math.max(3, zoom - 1.5))}
+            >
+              <Plus />
+            </button>
+          </div>
+        </div>
+      </section>
+      <nav>
+        {tabs.map(([key, Symbol], i) => (
+          <button
+            key={key}
+            className={tab === i ? "active" : ""}
+            onClick={() => select(i)}
+          >
+            <Symbol />
+            {t[key]}
+          </button>
+        ))}
+      </nav>
+      <aside>
+        <StyleGallery
+          t={t}
+          active={p.styleId}
+          onSelect={(id) => edit(preset(id))}
+        />
+        <h2>
+          <Icon />
+          {t[title]}
+          <span>✧</span>
+        </h2>
+        <article key={title}>
+          {keys.split(" ").map((k) => {
+            const a = fields[k],
+              v = p[k],
+              range = typeof a[0] === "number";
+            return (
+              <div className="field" key={k}>
+                <div>
+                  {t[k]}
+                  {range && (
+                    <output>
+                      {v}
+                      {["height", "bust", "waist", "hips", "arm"].includes(k)
+                        ? " cm"
+                        : ""}
+                    </output>
+                  )}
+                </div>
+                {range ? (
+                  <input
+                    aria-label={t[k]}
+                    type="range"
+                    min={a[0]}
+                    max={a[1]}
+                    value={v}
+                    style={{
+                      "--percent": (100 * (v - a[0])) / (a[1] - a[0]) + "%",
+                    }}
+                    onPointerDown={() => (sliding.current = false)}
+                    onKeyDown={() => (sliding.current = false)}
+                    onChange={(e) => edit({ ...p, [k]: +e.target.value }, true)}
+                  />
+                ) : (
+                  <div className="palette" data-field={k}>
+                    {a.map((color, i) => {
+                      const choice = k === "mood" ? i : color;
+                      return (
+                        <button
+                          key={color}
+                          title={t[color] || color}
+                          className={choice === v ? "selected" : ""}
+                          style={{ background: color }}
+                          onClick={() => edit({ ...p, [k]: choice })}
+                        >
+                          {t[color]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </article>
+        <footer>
+          <button
+            onClick={() => {
+              edit(preset(p.styleId));
+              rotate(0);
+              setZoom(6.95);
+            }}
+          >
+            <RotateCcw />
+            {t.reset}
+          </button>
+          <button onClick={() => edit(randomize())}>
+            <Dices />
+            {t.random}
+          </button>
+        </footer>
+      </aside>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")).render(<App />);

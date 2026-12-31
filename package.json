@@ -1,0 +1,36 @@
+{
+  "name": "princess-maker-web",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node check.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rigizer/princess-maker-web.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/rigizer/princess-maker-web/issues"
+  },
+  "homepage": "https://github.com/rigizer/princess-maker-web#readme",
+  "dependencies": {
+    "@fontsource/great-vibes": "^6.0.3",
+    "@vitejs/plugin-react": "^6.4.0",
+    "lucide-react": "^1.98.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "vite": "^8.4.6"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}
