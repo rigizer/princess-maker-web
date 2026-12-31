@@ -105,10 +105,16 @@ npm test
 
 시스템에 `/usr/bin/chromium`이 있으면 해당 브라우저를 사용합니다. [테스트 스크립트](check.mjs)는 네 가지 화면 크기에서 캔버스와 WebGL, 초상화 버튼의 위치를 확인하고 스타일별 기본값과 언어 변경, 편집 이력, 저장 복원, 랜덤, 초기화, 한 바퀴 회전을 검사합니다.
 
+## 개발과 기여
+
+기능별로 커밋을 나누고 제목과 본문을 한국어로 작성합니다. 기술명과 코드 식별자는 원문을 사용할 수 있습니다.
+
+Git Flow에 따라 모든 병합은 PR로 진행합니다. 기능은 `feature/*`에서 `develop`으로 통합합니다. 정기 배포는 `release/*`, 긴급 수정은 `hotfix/*`에서 `main`으로 병합한 뒤 `develop`에도 역반영합니다. 분기 기준과 커밋 예시는 [기여 가이드](CONTRIBUTING.md)를 참고하세요.
+
 ## GitHub Pages 배포
 
 1. 저장소의 **Settings → Pages → Build and deployment**에서 **Source**를 **GitHub Actions**로 지정합니다.
-2. 작업 브랜치에서 `main`으로 PR을 엽니다. [배포 워크플로](.github/workflows/pages.yml)가 PR에서 빌드를 검사합니다.
+2. `release/*` 또는 `hotfix/*`에서 `main`으로 PR을 엽니다. [배포 워크플로](.github/workflows/pages.yml)가 PR에서 빌드를 검사합니다.
 3. PR을 병합하면 워크플로가 `main`을 빌드하고 `dist`를 GitHub Pages에 배포합니다. 수동으로 재배포하려면 **Actions → Build and deploy Pages → Run workflow**에서 `main`을 선택합니다.
 4. 배포 완료 후 [게임 페이지](https://rigizer.github.io/princess-maker-web/)를 엽니다.
 
