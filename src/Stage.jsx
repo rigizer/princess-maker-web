@@ -16,11 +16,11 @@ export function Stage({ settings, angle, rotate, zoom }) {
     const camera = new T.OrthographicCamera(-3, 3, 3, -3, 0.1, 80),
       scene = new T.Scene();
     camera.position.z = 20;
-    scene.add(new T.HemisphereLight(0xffeeee, 0xffc1dd, 1.86));
+    scene.add(new T.HemisphereLight(0xfff2f3, 0xffcee6, 1.96));
     for (const [x, y, z, color, power] of [
-      [-3, 6, 6, 0xfff5ec, 2],
-      [4, 3, -3, 0xff84c6, 4],
-      [-3, 1, -3, 0xb39aff, 3],
+      [-3, 4, 7, 0xfff5ef, 1.67],
+      [4, 4, -3, 0xffa0ce, 3.1],
+      [-3, 2, -3, 0xb7abff, 3.5],
     ]) {
       const light = new T.DirectionalLight(color, power);
       light.position.set(x, y, z);
@@ -31,7 +31,8 @@ export function Stage({ settings, angle, rotate, zoom }) {
         h = el.clientHeight;
       if (!w || !h) return;
       renderer.setSize(w, h, false);
-      const span = Math.max(state.current.zoom, (3.96 * h) / w);
+      // Fit the elbows at the default framing, then let close-ups crop the arms.
+      const span = state.current.zoom * Math.max(1, (5.38 * h) / (6.95 * w));
       camera.top = 0.57;
       camera.bottom = 0.57 - span;
       camera.left = (-span * w) / h / 2;
