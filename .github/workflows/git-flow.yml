@@ -1,0 +1,56 @@
+name: Git Flow
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: PR 경로 및 한국어 커밋 제목 검사
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: 브랜치와 커밋 확인
+        shell: python
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          import os
+          import re
+          import subprocess
+          import unicodedata
+
+          source = os.environ["GITHUB_HEAD_REF"]
+          target = os.environ["GITHUB_BASE_REF"]
+          release = source.startswith(("release/", "hotfix/"))
+          if not (
+              (target == "develop" and (source == "main" or source.startswith("feature/")))
+              or (target in ("main", "develop") and release)
+          ):
+              raise SystemExit("허용되지 않은 PR 경로입니다. CONTRIBUTING.md를 확인하세요.")
+
+          base = os.environ["BASE_SHA"]
+          head = os.environ["HEAD_SHA"]
+          if not all(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha) for sha in (base, head)):
+              raise SystemExit("커밋 ID를 확인할 수 없습니다.")
+
+          log = subprocess.check_output([
+              "git", "log", "--no-merges", "-z", "--format=%H %s", f"{base}..{head}", "--"
+          ], encoding="utf-8", errors="replace")
+          invalid = []
+          for entry in log.split("\0"):
+              if entry:
+                  sha, _, title = entry.partition(" ")
+                  if not re.search("[가-힣]", unicodedata.normalize("NFC", title)):
+                      invalid.append(sha[:12])
+          if invalid:
+              raise SystemExit("제목에 한국어가 없는 커밋 " + ", ".join(invalid))
