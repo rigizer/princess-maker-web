@@ -17,7 +17,7 @@
   "face": "Face shape · jaw width",
   "hair": "Hair color",
   "length": "Hair length",
-  "dress": "Dress color",
+  "dress": "Outfit color",
   "mood": "Expression",
   "random": "Random",
   "reset": "Reset",
@@ -30,5 +30,12 @@
   "zoom": "Zoom",
   "undo": "Undo",
   "redo": "Redo",
-  "language": "Language"
+  "language": "Language",
+  "gallery": "Character style",
+  "gothic": "Gothic Romance",
+  "elf": "Fantasy Elf",
+  "sailor": "Sailor",
+  "idol": "Idol",
+  "princess": "Princess",
+  "shrine": "Shrine Maiden"
 }

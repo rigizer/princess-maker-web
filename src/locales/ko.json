@@ -17,7 +17,7 @@
   "face": "얼굴형 · 턱 너비",
   "hair": "머리색",
   "length": "머리 길이",
-  "dress": "드레스 색상",
+  "dress": "의상 색상",
   "mood": "표정",
   "random": "랜덤",
   "reset": "초기화",
@@ -30,5 +30,12 @@
   "zoom": "확대/축소",
   "undo": "실행 취소",
   "redo": "다시 실행",
-  "language": "언어"
+  "language": "언어",
+  "gallery": "캐릭터 스타일",
+  "gothic": "고딕 로맨틱",
+  "elf": "판타지 엘프",
+  "sailor": "세일러",
+  "idol": "아이돌",
+  "princess": "프린세스",
+  "shrine": "무녀"
 }

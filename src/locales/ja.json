@@ -17,7 +17,7 @@
   "face": "輪郭・あご幅",
   "hair": "髪の色",
   "length": "髪の長さ",
-  "dress": "ドレスの色",
+  "dress": "衣装の色",
   "mood": "表情",
   "random": "ランダム",
   "reset": "リセット",
@@ -30,5 +30,12 @@
   "zoom": "ズーム",
   "undo": "元に戻す",
   "redo": "やり直す",
-  "language": "言語"
+  "language": "言語",
+  "gallery": "キャラスタイル",
+  "gothic": "ゴシックロマン",
+  "elf": "幻想のエルフ",
+  "sailor": "セーラー",
+  "idol": "アイドル",
+  "princess": "プリンセス",
+  "shrine": "巫女"
 }

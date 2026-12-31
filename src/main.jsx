@@ -20,7 +20,15 @@ import { Stage } from "./Stage";
 import "@fontsource/great-vibes/latin-400.css";
 
 import "./style.css";
-import { languages, fields, tabs, generate } from "./customization";
+import { StyleGallery } from "./StyleGallery";
+import {
+  languages,
+  fields,
+  tabs,
+  preset,
+  randomize,
+  restore,
+} from "./customization";
 const Sky = React.memo(function Sky() {
   return (
     <div className="sky">
@@ -70,9 +78,7 @@ function App() {
     [angle, setAngle] = useState(0),
     [zoom, setZoom] = useState(6.95),
     [auto, spin] = useState(false);
-  const [history, set] = useState(() => [
-      { ...generate(), ...JSON.parse(localStorage.princess || "{}") },
-    ]),
+  const [history, set] = useState(() => [restore(localStorage.princess)]),
     [index, go] = useState(0);
   const p = history[index],
     [title, Icon, keys] = tabs[tab];
@@ -207,6 +213,11 @@ function App() {
         ))}
       </nav>
       <aside>
+        <StyleGallery
+          t={t}
+          active={p.styleId}
+          onSelect={(id) => edit(preset(id))}
+        />
         <h2>
           <Icon />
           {t[title]}
@@ -245,7 +256,7 @@ function App() {
                     onChange={(e) => edit({ ...p, [k]: +e.target.value }, true)}
                   />
                 ) : (
-                  <div className="palette">
+                  <div className="palette" data-field={k}>
                     {a.map((color, i) => {
                       const choice = k === "mood" ? i : color;
                       return (
@@ -269,7 +280,7 @@ function App() {
         <footer>
           <button
             onClick={() => {
-              edit(generate());
+              edit(preset(p.styleId));
               rotate(0);
               setZoom(6.95);
             }}
@@ -277,7 +288,7 @@ function App() {
             <RotateCcw />
             {t.reset}
           </button>
-          <button onClick={() => edit(generate(true))}>
+          <button onClick={() => edit(randomize())}>
             <Dices />
             {t.random}
           </button>
