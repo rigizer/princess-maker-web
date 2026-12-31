@@ -1,10 +1,9 @@
 import * as T from "three";
 import { hairstyle } from "./hairstyle";
 import { costume } from "./costume";
-import { portrait } from "./face";
 export function createPrincess(p) {
   const root = new T.Group();
-  const { skin, hair, dress, eyes } = p,
+  const { skin, dress, eyes } = p,
     gold = "#ffcd83",
     black = "#24152f",
     style = p.styleId ?? 0;
@@ -178,51 +177,8 @@ export function createPrincess(p) {
   }
   if (style !== 2 && style !== 5) gem(0, 4.75, 0.59, 0.225);
   if (style === 0 || style === 1 || style === 4) gem(0, 3.35, 1, 0.16);
-  if (style !== 0) {
-    hairstyle(p, tools);
-    costume(p, tools, sizes);
-  } else {
-    const length = 3.4 + p.length * 0.04;
-    loft(
-      hair,
-      [
-        [-0.09, 0.1, 0.08, 0, -0.12],
-        [0.47, 0.99, 0.8, 0, -0.23],
-        [1.5, 1.07, 0.68, 0, -0.49],
-        [2.5, 1.26, 0.47, 0, -0.72],
-        [length * 0.85, 1.55, 0.45, 0, -0.97],
-        [length, 1.48, 0.2, 0, -1.1],
-      ],
-      (v, a, t) => {
-        v.y -= t ** 6 * (0.38 + 0.36 * Math.cos(a * 15));
-        v.x += 0.07 * Math.sin(v.y * 3);
-        v.z += 0.04 * Math.cos(18 * a);
-      },
-    );
-  }
-  loft(portrait(p), [
-    [0.01, 0.08, 0.1],
-    [0.37, 0.78, 0.77],
-    [0.85, 0.921, 0.916],
-    [1.31, 0.81, 0.85],
-    [1.59, 0.625 + (p.face - 50) * 0.002, 0.721, 0, 0.056],
-    [1.92, 0.233 + (p.face - 50) * 0.002, 0.32, 0, 0.29],
-    [2, 0.03, 0.035, 0, 0.464],
-  ]);
-  loft(
-    hair,
-    [
-      [-0.24, 0.01, 0.01],
-      [-0.184, 0.36, 0.36],
-      [0.03, 0.73, 0.73],
-      [0.37, 0.97, 0.97],
-      [0.73, 1.02, 1.02],
-      [1.45, 1, 0.99],
-    ],
-    (v, a, t) => {
-      v.y -= 0.91 * Math.exp(-(a ** 4) * 1.1) * t ** 6;
-    },
-  );
+  hairstyle(p, tools);
+  if (style !== 0) costume(p, tools, sizes);
   for (const s of [-1, 1]) {
     const shoulder = s * 1.35 * body;
     loft(skin, [
@@ -289,59 +245,6 @@ export function createPrincess(p) {
         [s * hip * 0.48, 5.25 + i * 0.112, 0.615],
         [s * hip * 0.8, 5.39 + i * 0.1, 0.449],
         [s * hip * 0.93, 5.46 + i * 0.1, 0.19],
-      );
-    bead(skin, s * 0.88, 1.34, 0, 0.14, 0.24, 0.14);
-    for (let i = 0; i < 5; i++) {
-      const x = 0.07 + i * 0.18;
-      loft(hair, [
-        [-0.12, 0.034, 0.04, x * 0.43 * s, 0.23],
-        [0.16, 0.17, 0.12, x * 0.88 * s, 0.77 - x * x * 0.46],
-        [0.47, 0.17, 0.113, (x + 0.06) * s, 0.938 - x * x * 0.64],
-        [0.7 + i * 0.076, 0.122, 0.09, s * (x + 0.142), 0.95 - x * x * 0.89],
-        [0.96 + i * 0.105, 0.002, 0.003, s * (x + 0.26), 0.93 - x * x * 0.94],
-      ]);
-    }
-    for (let i = 0; i < 3; i++) {
-      const x = 0.83 + i * 0.117,
-        z = 0.44 - i * 0.21;
-      loft(hair, [
-        [0.27, 0.1, 0.09, s * 0.71, z],
-        [1, 0.176, 0.19, s * x, z],
-        [1.92, 0.115, 0.131, s * (x + 0.036), z + 0.12],
-        [2.87, 0.104, 0.12, s * (x + 0.31), z + 0.27],
-        [3.75, 0.075, 0.077, s * (x + 0.42), z + 0.34],
-        [4.39 + i * 0.32, 0.003, 0.004, s * (x + 0.18), z + 0.53],
-      ]);
-    }
-    const ex = s * 0.875;
-    cord(
-      gold,
-      0.013,
-      [s * 0.9, 0.68, 0.68],
-      [s * 0.946, 1.04, 0.667],
-      [ex, 1.45, 0.688],
-    );
-    bead(gold, ex, 1.45, 0.688, 0.054);
-    cord(gold, 0.014, [ex, 1.46, 0.686], [ex, 1.78, 0.69]);
-    gem(ex, 1.805, 0.69, 0.096);
-    for (let i = 0; i < 6; i++)
-      bead(
-        dress,
-        s * 0.9 + 0.14 * Math.cos(i * 1.047),
-        0.62 + 0.14 * Math.sin(i * 1.047),
-        0.59,
-        0.126,
-        0.127,
-        0.096,
-      );
-    gem(s * 0.9, 0.62, 0.692, 0.118);
-    for (let i = 0; i < 4; i++)
-      bead(
-        gold,
-        s * (0.91 - i * 0.097),
-        0.42 - i * 0.079,
-        0.593 + i * 0.05,
-        0.029,
       );
   }
   return root;
