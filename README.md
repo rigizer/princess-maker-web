@@ -12,7 +12,7 @@ PC, 태블릿, 모바일에서 한국어·영어·일본어로 플레이할 수 
 
 | 스타일 | 기본 외형 |
 | --- | --- |
-| 고딕 로맨틱 | 검은 장갑과 코르셋을 진홍색 드레스에 맞추고 머리 양옆에 붉은 꽃을 달았습니다. |
+| 고딕 로맨틱 | 검정에 가까운 자주색 드레스에 와인색 안감과 레이스를 더했습니다. 머리 한쪽에는 꽃 장식을 달고 반대쪽은 귀 뒤로 넘겨 귀걸이를 드러냈습니다. |
 | 판타지 엘프 | 은발 사이로 뾰족한 귀가 보이고 청록색 드레스의 어깨에 금빛 잎 장식이 있습니다. |
 | 세일러 | 파란 단발과 흰 블라우스에 남색 칼라와 붉은 리본을 더했습니다. |
 | 아이돌 | 분홍색 양 갈래 머리와 보석 장식, 윙크가 특징입니다. |
@@ -92,10 +92,16 @@ npm run dev
 | [src/StyleGallery.jsx](src/StyleGallery.jsx) | 스타일 선택 버튼과 초상화 |
 | [src/model.js](src/model.js) | 캐릭터의 3D 메시 생성 및 조립 |
 | [src/arms.js](src/arms.js) | 체형과 팔 길이에 맞춘 팔과 손의 위치 및 윤곽 |
+| [src/limb.js](src/limb.js) | 팔과 손가락에 쓰는 관 모양 단면 생성, 팔꿈치 위치 계산 |
 | [src/atelier.js](src/atelier.js) | 옷감과 장신구의 공통 형상 및 재질별 메시 병합 |
 | [src/hairstyle.js](src/hairstyle.js) | 스타일별 머리 모양과 장식 |
 | [src/hairMesh.js](src/hairMesh.js) | 굽은 머리카락의 굵기와 윤곽, 빛이 반사되는 부분 표현 |
 | [src/costume.js](src/costume.js) | 스타일별 의상과 장식 |
+| [src/gothicDress.js](src/gothicDress.js) | 고딕 로맨틱 드레스의 몸판과 치마 주름, 레이스 |
+| [src/gothicArms.js](src/gothicArms.js) | 고딕 로맨틱의 소매와 장갑, 허리에 얹은 손과 늘어뜨린 손 |
+| [src/gothicHair.js](src/gothicHair.js) | 고딕 로맨틱의 머리 모양과 귀걸이, 꽃 장식 |
+| [src/gothicCloth.js](src/gothicCloth.js) | 의상 색에 맞춘 고딕 로맨틱의 배색과 옷감 재질, 레이스 무늬 |
+| [src/shading.js](src/shading.js) | 고딕 로맨틱의 피부 그림자와 머리카락 광택 |
 | [src/face.js](src/face.js) | 얼굴과 코의 입체 윤곽 생성, 눈매와 표정 그리기 |
 | [src/style.css](src/style.css) | 화면 크기와 방향에 따른 배치 |
 
@@ -112,7 +118,7 @@ npx playwright install chromium
 npm test
 ```
 
-시스템에 `/usr/bin/chromium`이 있으면 해당 브라우저를 사용합니다. [테스트 스크립트](check.mjs)는 네 가지 화면 크기에서 캔버스와 WebGL, 초상화 버튼의 위치를 확인하고 스타일별 기본값과 언어 변경, 편집 이력, 저장 복원, 랜덤, 초기화, 한 바퀴 회전을 검사합니다.
+시스템에 `/usr/bin/chromium`이 있으면 해당 브라우저를 사용합니다. [테스트 스크립트](check.mjs)는 네 가지 화면 크기에서 캔버스와 WebGL, 초상화 버튼의 위치를 확인하고 스타일별 기본값과 언어 변경, 편집 이력, 저장 복원, 랜덤, 초기화, 한 바퀴 회전을 검사합니다. 고딕 로맨틱은 신체 수치를 최솟값과 최댓값으로 바꿔 모델이 정상적으로 생성되는지도 확인합니다.
 
 ## 개발과 기여
 
