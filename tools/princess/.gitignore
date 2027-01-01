@@ -1,0 +1,16 @@
+node_modules/
+__pycache__/
+build/
+work/
+tex/
+*.blend
+*.blend1
+*.glb
+hands/poses.json
+hands/renders/
+body/measures.json
+body/poses_delta.json
+body/.assemble.json
+outfit/outfit.json
+outfit/springs.json
+hair/springs.json

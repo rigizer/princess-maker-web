@@ -1,0 +1,2158 @@
+{
+ "version": 4,
+ "colours": {
+  "skin": "#fff0e8",
+  "skin_face": "#fff0e8",
+  "gown_main": "#CCCAFC",
+  "gown_trim": "#FFFFFF"
+ },
+ "height": 1.62,
+ "defaults": {
+  "age": 18,
+  "height": 172,
+  "build": 62,
+  "bust": 95,
+  "waist": 69,
+  "hips": 101,
+  "arm": 59,
+  "face": 55,
+  "length": 80
+ },
+ "morphMap": {
+  "build": {
+   "min": [
+    0,
+    "build_min"
+   ],
+   "rest": 62,
+   "max": [
+    100,
+    "build_max"
+   ]
+  },
+  "bust": {
+   "min": [
+    78,
+    "bust_min"
+   ],
+   "rest": 95,
+   "max": [
+    102,
+    "bust_max"
+   ]
+  },
+  "waist": {
+   "min": [
+    54,
+    "waist_min"
+   ],
+   "rest": 69,
+   "max": [
+    82,
+    "waist_max"
+   ]
+  },
+  "hips": {
+   "min": [
+    80,
+    "hips_min"
+   ],
+   "rest": 101,
+   "max": [
+    108,
+    "hips_max"
+   ]
+  },
+  "face": {
+   "min": [
+    0,
+    "jaw_min"
+   ],
+   "rest": 55,
+   "max": [
+    100,
+    "jaw_max"
+   ]
+  },
+  "length": {
+   "min": [
+    0,
+    "hair_short"
+   ],
+   "rest": 80,
+   "max": [
+    100,
+    "hair_long"
+   ]
+  }
+ },
+ "expressions": {
+  "normal": {},
+  "wink": {
+   "blink_L": 1,
+   "smile": 0.5
+  },
+  "smile": {
+   "joy": 1
+  },
+  "blink": {
+   "blink_L": 1,
+   "blink_R": 1
+  }
+ },
+ "figure": {
+  "comment": "bone scales and age, applied by recipe.mjs; uniform scales only. At age 18, height 172, arm 59 every scale is 1.",
+  "ages": [
+   13,
+   30
+  ],
+  "defaultAge": 18,
+  "crown": 1.62,
+  "headJointY": 1.365,
+  "headHeight": 0.255,
+  "figurePerCm": 0.0094186,
+  "spineY": 0.972,
+  "neckY": 1.2847,
+  "headHeightExponent": 0.5,
+  "armGain": 0.6,
+  "table": {
+   "13": {
+    "heads": 5.8,
+    "defaultHeight": 156,
+    "age_young": 1,
+    "age_mature": 0,
+    "arm": 0.98,
+    "spine": 1,
+    "neck": 1,
+    "shapeSliders": false
+   },
+   "14": {
+    "heads": 5.911,
+    "defaultHeight": 161,
+    "age_young": 0.8,
+    "age_mature": 0,
+    "arm": 0.984,
+    "spine": 1,
+    "neck": 1,
+    "shapeSliders": false
+   },
+   "15": {
+    "heads": 6.021,
+    "defaultHeight": 165,
+    "age_young": 0.6,
+    "age_mature": 0,
+    "arm": 0.988,
+    "spine": 1,
+    "neck": 1,
+    "shapeSliders": false
+   },
+   "16": {
+    "heads": 6.132,
+    "defaultHeight": 168,
+    "age_young": 0.4,
+    "age_mature": 0,
+    "arm": 0.992,
+    "spine": 1,
+    "neck": 1,
+    "shapeSliders": false
+   },
+   "17": {
+    "heads": 6.242,
+    "defaultHeight": 170,
+    "age_young": 0.2,
+    "age_mature": 0,
+    "arm": 0.996,
+    "spine": 1,
+    "neck": 1,
+    "shapeSliders": false
+   },
+   "18": {
+    "heads": 6.353,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0,
+    "arm": 1,
+    "spine": 1,
+    "neck": 1,
+    "shapeSliders": true
+   },
+   "19": {
+    "heads": 6.39,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.0833,
+    "arm": 1.0017,
+    "spine": 0.9987,
+    "neck": 1.0013,
+    "shapeSliders": true
+   },
+   "20": {
+    "heads": 6.427,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.1667,
+    "arm": 1.0033,
+    "spine": 0.996,
+    "neck": 1.004,
+    "shapeSliders": true
+   },
+   "21": {
+    "heads": 6.465,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.25,
+    "arm": 1.005,
+    "spine": 0.9924,
+    "neck": 1.0076,
+    "shapeSliders": true
+   },
+   "22": {
+    "heads": 6.502,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.3333,
+    "arm": 1.0067,
+    "spine": 0.9879,
+    "neck": 1.0121,
+    "shapeSliders": true
+   },
+   "23": {
+    "heads": 6.539,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.4167,
+    "arm": 1.0083,
+    "spine": 0.9828,
+    "neck": 1.0172,
+    "shapeSliders": true
+   },
+   "24": {
+    "heads": 6.576,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.5,
+    "arm": 1.01,
+    "spine": 0.9769,
+    "neck": 1.0231,
+    "shapeSliders": true
+   },
+   "25": {
+    "heads": 6.614,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.5833,
+    "arm": 1.0117,
+    "spine": 0.9704,
+    "neck": 1.0296,
+    "shapeSliders": true
+   },
+   "26": {
+    "heads": 6.651,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.6667,
+    "arm": 1.0133,
+    "spine": 0.9634,
+    "neck": 1.0366,
+    "shapeSliders": true
+   },
+   "27": {
+    "heads": 6.688,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.75,
+    "arm": 1.015,
+    "spine": 0.9558,
+    "neck": 1.0442,
+    "shapeSliders": true
+   },
+   "28": {
+    "heads": 6.725,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.8333,
+    "arm": 1.0167,
+    "spine": 0.9477,
+    "neck": 1.0523,
+    "shapeSliders": true
+   },
+   "29": {
+    "heads": 6.763,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 0.9167,
+    "arm": 1.0183,
+    "spine": 0.9391,
+    "neck": 1.0609,
+    "shapeSliders": true
+   },
+   "30": {
+    "heads": 6.8,
+    "defaultHeight": 172,
+    "age_young": 0,
+    "age_mature": 1,
+    "arm": 1.02,
+    "spine": 0.93,
+    "neck": 1.07,
+    "shapeSliders": true
+   }
+  }
+ },
+ "vertexColor": {
+  "attribute": "COLOR_0",
+  "channels": "R line width, G light, B gloss",
+  "meshes": [
+   "skin",
+   "gown_trim",
+   "skin_face",
+   "face",
+   "metal",
+   "gown_main",
+   "hair"
+  ]
+ },
+ "springs": [
+  {
+   "name": "hair_back1_1",
+   "kind": "hair",
+   "bones": [
+    "hair_back1_1",
+    "hair_back1_2",
+    "hair_back1_3"
+   ]
+  },
+  {
+   "name": "hair_back2_1",
+   "kind": "hair",
+   "bones": [
+    "hair_back2_1",
+    "hair_back2_2",
+    "hair_back2_3"
+   ]
+  },
+  {
+   "name": "hair_back3_1",
+   "kind": "hair",
+   "bones": [
+    "hair_back3_1",
+    "hair_back3_2",
+    "hair_back3_3"
+   ]
+  },
+  {
+   "name": "hair_back4_1",
+   "kind": "hair",
+   "bones": [
+    "hair_back4_1",
+    "hair_back4_2",
+    "hair_back4_3"
+   ]
+  },
+  {
+   "name": "hair_back5_1",
+   "kind": "hair",
+   "bones": [
+    "hair_back5_1",
+    "hair_back5_2",
+    "hair_back5_3"
+   ]
+  },
+  {
+   "name": "hair_sideL_1",
+   "kind": "hair",
+   "bones": [
+    "hair_sideL_1",
+    "hair_sideL_2",
+    "hair_sideL_3"
+   ]
+  },
+  {
+   "name": "hair_sideR_1",
+   "kind": "hair",
+   "bones": [
+    "hair_sideR_1",
+    "hair_sideR_2",
+    "hair_sideR_3"
+   ]
+  },
+  {
+   "name": "hair_ribbonL_1",
+   "kind": "hair",
+   "bones": [
+    "hair_ribbonL_1",
+    "hair_ribbonL_2"
+   ]
+  },
+  {
+   "name": "hair_ribbonR_1",
+   "kind": "hair",
+   "bones": [
+    "hair_ribbonR_1",
+    "hair_ribbonR_2"
+   ]
+  },
+  {
+   "name": "bust_left",
+   "kind": "bust",
+   "bones": [
+    "bust_left"
+   ]
+  },
+  {
+   "name": "bust_right",
+   "kind": "bust",
+   "bones": [
+    "bust_right"
+   ]
+  },
+  {
+   "name": "skirt_0_1",
+   "kind": "skirt",
+   "bones": [
+    "skirt_0_1",
+    "skirt_0_2"
+   ]
+  },
+  {
+   "name": "skirt_1_1",
+   "kind": "skirt",
+   "bones": [
+    "skirt_1_1",
+    "skirt_1_2"
+   ]
+  },
+  {
+   "name": "skirt_2_1",
+   "kind": "skirt",
+   "bones": [
+    "skirt_2_1",
+    "skirt_2_2"
+   ]
+  },
+  {
+   "name": "skirt_3_1",
+   "kind": "skirt",
+   "bones": [
+    "skirt_3_1",
+    "skirt_3_2"
+   ]
+  },
+  {
+   "name": "skirt_4_1",
+   "kind": "skirt",
+   "bones": [
+    "skirt_4_1",
+    "skirt_4_2"
+   ]
+  },
+  {
+   "name": "skirt_5_1",
+   "kind": "skirt",
+   "bones": [
+    "skirt_5_1",
+    "skirt_5_2"
+   ]
+  },
+  {
+   "name": "skirt_6_1",
+   "kind": "skirt",
+   "bones": [
+    "skirt_6_1",
+    "skirt_6_2"
+   ]
+  },
+  {
+   "name": "skirt_7_1",
+   "kind": "skirt",
+   "bones": [
+    "skirt_7_1",
+    "skirt_7_2"
+   ]
+  }
+ ],
+ "poses": {
+  "default": {
+   "hips": [
+    -0.000228,
+    -0.026176,
+    0.008723,
+    0.999619
+   ],
+   "spine": [
+    0.002495,
+    -0.00003,
+    -0.012217,
+    0.999922
+   ],
+   "chest": [
+    -0.002495,
+    -0.000174,
+    -0.008725,
+    0.999959
+   ],
+   "upperChest": [
+    -0.030753,
+    0.013083,
+    0.000403,
+    0.999441
+   ],
+   "neck": [
+    0.089721,
+    0.000142,
+    0.013089,
+    0.995881
+   ],
+   "head": [
+    -0.023827,
+    0.014387,
+    0.025483,
+    0.999288
+   ],
+   "leftShoulder": [
+    -0.003023,
+    0.070965,
+    -0.837315,
+    0.542088
+   ],
+   "leftUpperArm": [
+    0.008279,
+    -0.00591,
+    0.302152,
+    -0.953206
+   ],
+   "leftLowerArm": [
+    0.27207,
+    0.048781,
+    -0.01858,
+    0.960861
+   ],
+   "leftHand": [
+    -0.12052,
+    -0.671229,
+    0.070326,
+    0.727998
+   ],
+   "leftIndexProximal": [
+    -0.147738,
+    0.004326,
+    -0.025835,
+    0.988681
+   ],
+   "leftIndexIntermediate": [
+    -0.182231,
+    -0.00303,
+    -0.000291,
+    0.983252
+   ],
+   "leftIndexDistal": [
+    -0.104531,
+    0.000572,
+    0.000233,
+    0.994518
+   ],
+   "leftMiddleProximal": [
+    -0.216437,
+    0.001133,
+    -0.005112,
+    0.976285
+   ],
+   "leftMiddleIntermediate": [
+    -0.233446,
+    -0.000452,
+    -0.000067,
+    0.972373
+   ],
+   "leftMiddleDistal": [
+    -0.139175,
+    0.000085,
+    0.000038,
+    0.990266
+   ],
+   "leftRingProximal": [
+    -0.267184,
+    -0.005108,
+    0.016705,
+    0.963488
+   ],
+   "leftRingIntermediate": [
+    -0.267236,
+    0.002245,
+    0.000416,
+    0.963628
+   ],
+   "leftRingDistal": [
+    -0.156435,
+    -0.000419,
+    -0.000197,
+    0.987692
+   ],
+   "leftLittleProximal": [
+    -0.283691,
+    -0.013266,
+    0.041585,
+    0.957923
+   ],
+   "leftLittleIntermediate": [
+    -0.250376,
+    0.005246,
+    0.000878,
+    0.968136
+   ],
+   "leftLittleDistal": [
+    -0.156431,
+    -0.000977,
+    -0.000457,
+    0.987692
+   ],
+   "leftThumbMetacarpal": [
+    0.012293,
+    0.402827,
+    -0.312113,
+    0.860326
+   ],
+   "leftThumbProximal": [
+    -0.084771,
+    -0.438239,
+    0.090588,
+    0.890251
+   ],
+   "leftThumbDistal": [
+    -0.090518,
+    -0.000787,
+    0.062106,
+    0.993954
+   ],
+   "rightShoulder": [
+    -0.003023,
+    -0.070965,
+    0.837315,
+    0.542088
+   ],
+   "rightUpperArm": [
+    0.043761,
+    -0.019767,
+    0.323861,
+    0.944885
+   ],
+   "rightLowerArm": [
+    0.20806,
+    -0.046817,
+    0.012694,
+    0.976913
+   ],
+   "rightHand": [
+    -0.099128,
+    0.675335,
+    -0.044226,
+    0.72948
+   ],
+   "rightIndexProximal": [
+    -0.147738,
+    -0.004326,
+    0.025835,
+    0.988681
+   ],
+   "rightIndexIntermediate": [
+    -0.182231,
+    0.00303,
+    0.000291,
+    0.983252
+   ],
+   "rightIndexDistal": [
+    -0.104531,
+    -0.000572,
+    -0.000233,
+    0.994518
+   ],
+   "rightMiddleProximal": [
+    -0.216437,
+    -0.001133,
+    0.005112,
+    0.976285
+   ],
+   "rightMiddleIntermediate": [
+    -0.233446,
+    0.000452,
+    0.000067,
+    0.972373
+   ],
+   "rightMiddleDistal": [
+    -0.139175,
+    -0.000085,
+    -0.000038,
+    0.990266
+   ],
+   "rightRingProximal": [
+    -0.267184,
+    0.005108,
+    -0.016705,
+    0.963488
+   ],
+   "rightRingIntermediate": [
+    -0.267236,
+    -0.002245,
+    -0.000416,
+    0.963628
+   ],
+   "rightRingDistal": [
+    -0.156435,
+    0.000419,
+    0.000197,
+    0.987692
+   ],
+   "rightLittleProximal": [
+    0.283691,
+    -0.013266,
+    0.041585,
+    -0.957923
+   ],
+   "rightLittleIntermediate": [
+    -0.250376,
+    -0.005246,
+    -0.000878,
+    0.968136
+   ],
+   "rightLittleDistal": [
+    -0.156431,
+    0.000977,
+    0.000457,
+    0.987692
+   ],
+   "rightThumbMetacarpal": [
+    0.012293,
+    -0.402827,
+    0.312113,
+    0.860326
+   ],
+   "rightThumbProximal": [
+    -0.084771,
+    0.438239,
+    -0.090588,
+    0.890251
+   ],
+   "rightThumbDistal": [
+    -0.090518,
+    0.000787,
+    -0.062106,
+    0.993954
+   ],
+   "leftUpperLeg": [
+    0.03826,
+    -0.007759,
+    0.999026,
+    0.020579
+   ],
+   "leftLowerLeg": [
+    -0.01001,
+    -0.012482,
+    -0.000049,
+    0.999872
+   ],
+   "leftFoot": [
+    0.506895,
+    0.003844,
+    0.028507,
+    0.861528
+   ],
+   "rightUpperLeg": [
+    0.001317,
+    0.038246,
+    0.999268,
+    0.000519
+   ],
+   "rightLowerLeg": [
+    -0.074023,
+    0.024221,
+    0.000726,
+    0.996962
+   ],
+   "rightFoot": [
+    0.522253,
+    0.007108,
+    -0.031313,
+    0.852187
+   ]
+  },
+  "idle": {
+   "hips": [
+    -0.000411,
+    -0.026174,
+    0.015702,
+    0.999534
+   ],
+   "spine": [
+    0.002494,
+    -0.000052,
+    -0.020943,
+    0.999778
+   ],
+   "chest": [
+    -0.002494,
+    -0.000261,
+    -0.013087,
+    0.999911
+   ],
+   "upperChest": [
+    -0.030753,
+    0.013083,
+    0.000403,
+    0.999441
+   ],
+   "neck": [
+    0.094059,
+    0.000266,
+    0.017451,
+    0.995413
+   ],
+   "head": [
+    -0.019115,
+    0.01956,
+    0.038242,
+    0.998894
+   ],
+   "leftShoulder": [
+    -0.003064,
+    0.070562,
+    -0.832568,
+    0.5494
+   ],
+   "leftUpperArm": [
+    -0.050273,
+    0.004109,
+    0.307399,
+    -0.950243
+   ],
+   "leftLowerArm": [
+    0.557545,
+    0.153112,
+    -0.109634,
+    0.808506
+   ],
+   "leftHand": [
+    -0.319413,
+    -0.548669,
+    0.22946,
+    0.737758
+   ],
+   "leftIndexProximal": [
+    -0.147738,
+    0.004326,
+    -0.025835,
+    0.988681
+   ],
+   "leftIndexIntermediate": [
+    -0.182231,
+    -0.00303,
+    -0.000291,
+    0.983252
+   ],
+   "leftIndexDistal": [
+    -0.104531,
+    0.000572,
+    0.000233,
+    0.994518
+   ],
+   "leftMiddleProximal": [
+    -0.216437,
+    0.001133,
+    -0.005112,
+    0.976285
+   ],
+   "leftMiddleIntermediate": [
+    -0.233446,
+    -0.000452,
+    -0.000067,
+    0.972373
+   ],
+   "leftMiddleDistal": [
+    -0.139175,
+    0.000085,
+    0.000038,
+    0.990266
+   ],
+   "leftRingProximal": [
+    -0.267184,
+    -0.005108,
+    0.016705,
+    0.963488
+   ],
+   "leftRingIntermediate": [
+    -0.267236,
+    0.002245,
+    0.000416,
+    0.963628
+   ],
+   "leftRingDistal": [
+    -0.156435,
+    -0.000419,
+    -0.000197,
+    0.987692
+   ],
+   "leftLittleProximal": [
+    -0.283691,
+    -0.013266,
+    0.041585,
+    0.957923
+   ],
+   "leftLittleIntermediate": [
+    -0.250376,
+    0.005246,
+    0.000878,
+    0.968136
+   ],
+   "leftLittleDistal": [
+    -0.156431,
+    -0.000977,
+    -0.000457,
+    0.987692
+   ],
+   "leftThumbMetacarpal": [
+    0.012293,
+    0.402827,
+    -0.312113,
+    0.860326
+   ],
+   "leftThumbProximal": [
+    -0.084771,
+    -0.438239,
+    0.090588,
+    0.890251
+   ],
+   "leftThumbDistal": [
+    -0.090518,
+    -0.000787,
+    0.062106,
+    0.993954
+   ],
+   "rightShoulder": [
+    -0.003064,
+    -0.070562,
+    0.832568,
+    0.5494
+   ],
+   "rightUpperArm": [
+    0.084116,
+    -0.012014,
+    0.339866,
+    0.936628
+   ],
+   "rightLowerArm": [
+    0.525628,
+    -0.15351,
+    0.10142,
+    0.830581
+   ],
+   "rightHand": [
+    -0.30359,
+    0.556762,
+    -0.210016,
+    0.744139
+   ],
+   "rightIndexProximal": [
+    -0.147738,
+    -0.004326,
+    0.025835,
+    0.988681
+   ],
+   "rightIndexIntermediate": [
+    -0.182231,
+    0.00303,
+    0.000291,
+    0.983252
+   ],
+   "rightIndexDistal": [
+    -0.104531,
+    -0.000572,
+    -0.000233,
+    0.994518
+   ],
+   "rightMiddleProximal": [
+    -0.216437,
+    -0.001133,
+    0.005112,
+    0.976285
+   ],
+   "rightMiddleIntermediate": [
+    -0.233446,
+    0.000452,
+    0.000067,
+    0.972373
+   ],
+   "rightMiddleDistal": [
+    -0.139175,
+    -0.000085,
+    -0.000038,
+    0.990266
+   ],
+   "rightRingProximal": [
+    -0.267184,
+    0.005108,
+    -0.016705,
+    0.963488
+   ],
+   "rightRingIntermediate": [
+    -0.267236,
+    -0.002245,
+    -0.000416,
+    0.963628
+   ],
+   "rightRingDistal": [
+    -0.156435,
+    0.000419,
+    0.000197,
+    0.987692
+   ],
+   "rightLittleProximal": [
+    0.283691,
+    -0.013266,
+    0.041585,
+    -0.957923
+   ],
+   "rightLittleIntermediate": [
+    -0.250376,
+    -0.005246,
+    -0.000878,
+    0.968136
+   ],
+   "rightLittleDistal": [
+    -0.156431,
+    0.000977,
+    0.000457,
+    0.987692
+   ],
+   "rightThumbMetacarpal": [
+    0.012293,
+    -0.402827,
+    0.312113,
+    0.860326
+   ],
+   "rightThumbProximal": [
+    -0.084771,
+    0.438239,
+    -0.090588,
+    0.890251
+   ],
+   "rightThumbDistal": [
+    -0.090518,
+    0.000787,
+    -0.062106,
+    0.993954
+   ],
+   "leftUpperLeg": [
+    0.038196,
+    -0.008034,
+    0.998841,
+    0.028144
+   ],
+   "leftLowerLeg": [
+    -0.01001,
+    -0.012516,
+    -0.000048,
+    0.999872
+   ],
+   "leftFoot": [
+    0.506934,
+    0.00415,
+    0.029011,
+    0.861487
+   ],
+   "rightUpperLeg": [
+    0.001565,
+    0.044649,
+    0.998967,
+    0.008325
+   ],
+   "rightLowerLeg": [
+    -0.087428,
+    0.024086,
+    0.000852,
+    0.995879
+   ],
+   "rightFoot": [
+    0.528199,
+    0.007682,
+    -0.030631,
+    0.848534
+   ]
+  },
+  "joined": {
+   "hips": [
+    -0.000228,
+    -0.026176,
+    0.008723,
+    0.999619
+   ],
+   "spine": [
+    0.002495,
+    -0.00003,
+    -0.012217,
+    0.999922
+   ],
+   "chest": [
+    -0.002495,
+    -0.000174,
+    -0.008725,
+    0.999959
+   ],
+   "upperChest": [
+    -0.030753,
+    0.013083,
+    0.000403,
+    0.999441
+   ],
+   "neck": [
+    0.089721,
+    0.000142,
+    0.013089,
+    0.995881
+   ],
+   "head": [
+    -0.023827,
+    0.014387,
+    0.025483,
+    0.999288
+   ],
+   "leftShoulder": [
+    -0.003064,
+    0.070562,
+    -0.832568,
+    0.5494
+   ],
+   "leftUpperArm": [
+    -0.122153,
+    0.013303,
+    0.390165,
+    -0.912509
+   ],
+   "leftLowerArm": [
+    0.652875,
+    0.098415,
+    -0.239234,
+    0.711924
+   ],
+   "leftHand": [
+    0.393902,
+    0.555109,
+    0.275986,
+    -0.678621
+   ],
+   "leftIndexProximal": [
+    -0.113152,
+    0.002886,
+    -0.017257,
+    0.993421
+   ],
+   "leftIndexIntermediate": [
+    -0.14781,
+    -0.003038,
+    -0.000186,
+    0.989009
+   ],
+   "leftIndexDistal": [
+    -0.087159,
+    0.000576,
+    0.000222,
+    0.996195
+   ],
+   "leftMiddleProximal": [
+    -0.139168,
+    0.000728,
+    -0.005185,
+    0.990253
+   ],
+   "leftMiddleIntermediate": [
+    -0.173651,
+    -0.000455,
+    -0.00004,
+    0.984803
+   ],
+   "leftMiddleDistal": [
+    -0.104533,
+    0.000086,
+    0.000035,
+    0.994518
+   ],
+   "leftRingProximal": [
+    -0.165012,
+    -0.003338,
+    0.017151,
+    0.986137
+   ],
+   "leftRingIntermediate": [
+    -0.190808,
+    0.002271,
+    0.000239,
+    0.981629
+   ],
+   "leftRingDistal": [
+    -0.113204,
+    -0.000427,
+    -0.000178,
+    0.993574
+   ],
+   "leftLittleProximal": [
+    -0.182063,
+    -0.006571,
+    0.025454,
+    0.982939
+   ],
+   "leftLittleIntermediate": [
+    -0.182232,
+    0.005294,
+    0.00051,
+    0.983243
+   ],
+   "leftLittleDistal": [
+    -0.12187,
+    -0.000992,
+    -0.000424,
+    0.992541
+   ],
+   "leftThumbMetacarpal": [
+    0.037926,
+    0.394725,
+    -0.251755,
+    0.882826
+   ],
+   "leftThumbProximal": [
+    -0.100296,
+    -0.439754,
+    0.082925,
+    0.888635
+   ],
+   "leftThumbDistal": [
+    -0.07316,
+    0.000298,
+    0.06211,
+    0.99538
+   ],
+   "rightShoulder": [
+    -0.003064,
+    -0.070562,
+    0.832568,
+    0.5494
+   ],
+   "rightUpperArm": [
+    0.194135,
+    0.006231,
+    0.409714,
+    0.891295
+   ],
+   "rightLowerArm": [
+    0.607407,
+    -0.088508,
+    0.206889,
+    0.761853
+   ],
+   "rightHand": [
+    0.412629,
+    -0.54518,
+    -0.338962,
+    -0.646233
+   ],
+   "rightIndexProximal": [
+    0.017479,
+    -0.000607,
+    0.017485,
+    0.999698
+   ],
+   "rightIndexIntermediate": [
+    -0.078458,
+    0.003044,
+    -0.000027,
+    0.996912
+   ],
+   "rightIndexDistal": [
+    -0.061051,
+    -0.000582,
+    -0.000207,
+    0.998137
+   ],
+   "rightMiddleIntermediate": [
+    -0.113207,
+    0.000457,
+    0.000012,
+    0.993568
+   ],
+   "rightMiddleDistal": [
+    -0.087161,
+    -0.000086,
+    -0.000033,
+    0.996195
+   ],
+   "rightRingProximal": [
+    -0.061028,
+    0.001527,
+    -0.017405,
+    0.99798
+   ],
+   "rightRingIntermediate": [
+    -0.15643,
+    -0.002279,
+    -0.000159,
+    0.987684
+   ],
+   "rightRingDistal": [
+    -0.104532,
+    0.00043,
+    0.000174,
+    0.994518
+   ],
+   "rightLittleProximal": [
+    0.095697,
+    -0.004332,
+    0.025934,
+    -0.995066
+   ],
+   "rightLittleIntermediate": [
+    -0.182232,
+    -0.005294,
+    -0.00051,
+    0.983243
+   ],
+   "rightLittleDistal": [
+    -0.1132,
+    0.000995,
+    0.000415,
+    0.993574
+   ],
+   "rightThumbMetacarpal": [
+    0.064029,
+    -0.384883,
+    0.317725,
+    0.864181
+   ],
+   "rightThumbProximal": [
+    -0.053647,
+    0.434812,
+    -0.105829,
+    0.89267
+   ],
+   "rightThumbDistal": [
+    -0.055776,
+    -0.001381,
+    -0.062096,
+    0.996506
+   ],
+   "leftUpperLeg": [
+    0.03826,
+    -0.007759,
+    0.999026,
+    0.020579
+   ],
+   "leftLowerLeg": [
+    -0.01001,
+    -0.012482,
+    -0.000049,
+    0.999872
+   ],
+   "leftFoot": [
+    0.506895,
+    0.003844,
+    0.028507,
+    0.861528
+   ],
+   "rightUpperLeg": [
+    0.001317,
+    0.038246,
+    0.999268,
+    0.000519
+   ],
+   "rightLowerLeg": [
+    -0.074023,
+    0.024221,
+    0.000726,
+    0.996962
+   ],
+   "rightFoot": [
+    0.522253,
+    0.007108,
+    -0.031313,
+    0.852187
+   ]
+  }
+ },
+ "recommendedPose": "idle",
+ "meshes": {
+  "skin": {
+   "tris": 3248,
+   "morphs": [
+    "age_mature",
+    "age_young",
+    "build_max",
+    "build_min",
+    "bust_min"
+   ]
+  },
+  "gown_trim": {
+   "tris": 9728,
+   "morphs": [
+    "age_mature",
+    "age_young",
+    "build_max",
+    "build_min",
+    "bust_max",
+    "bust_min",
+    "hips_max",
+    "hips_min",
+    "waist_max",
+    "waist_min"
+   ]
+  },
+  "skin_face": {
+   "tris": 5000,
+   "morphs": [
+    "age_mature",
+    "age_mature__blink_L",
+    "age_mature__blink_R",
+    "age_mature__joy",
+    "age_young",
+    "age_young__blink_L",
+    "age_young__blink_R",
+    "age_young__joy",
+    "blink_L",
+    "blink_R",
+    "jaw_max",
+    "jaw_min",
+    "joy",
+    "smile"
+   ]
+  },
+  "iris": {
+   "tris": 192,
+   "morphs": [
+    "age_mature",
+    "age_young",
+    "jaw_max",
+    "jaw_min"
+   ]
+  },
+  "face": {
+   "tris": 904,
+   "morphs": [
+    "age_mature",
+    "age_mature__blink_L",
+    "age_mature__blink_R",
+    "age_mature__joy",
+    "age_young",
+    "age_young__blink_L",
+    "age_young__blink_R",
+    "age_young__joy",
+    "blink_L",
+    "blink_R",
+    "jaw_max",
+    "jaw_min",
+    "joy",
+    "smile"
+   ]
+  },
+  "metal": {
+   "tris": 1256,
+   "morphs": [
+    "age_mature",
+    "age_young",
+    "build_max",
+    "build_min",
+    "bust_max",
+    "bust_min",
+    "hips_max",
+    "hips_min",
+    "jaw_max",
+    "jaw_min",
+    "waist_max",
+    "waist_min"
+   ]
+  },
+  "gown_main": {
+   "tris": 4476,
+   "morphs": [
+    "age_mature",
+    "age_young",
+    "build_max",
+    "build_min",
+    "bust_max",
+    "bust_min",
+    "hips_max",
+    "hips_min",
+    "waist_max",
+    "waist_min"
+   ]
+  },
+  "hair": {
+   "tris": 8924,
+   "morphs": [
+    "age_mature",
+    "age_young",
+    "hair_long",
+    "hair_short",
+    "jaw_max",
+    "jaw_min"
+   ]
+  }
+ },
+ "face": {},
+ "hair": {
+  "springs": {
+   "axes": "glTF Y up, metres, rest pose",
+   "note": "Weights are in the mesh (JOINTS_0/WEIGHTS_0). stiffness, drag and gravity are starting values; tune in the app.",
+   "triangles": {
+    "hair": 8924,
+    "bow": 676,
+    "tiara_earrings": 1076
+   },
+   "default_hair_colour": "#fff0c2",
+   "chains": [
+    {
+     "name": "back1",
+     "parent": "head",
+     "bones": [
+      "hair_back1_1",
+      "hair_back1_2",
+      "hair_back1_3"
+     ],
+     "tail_end": [
+      0.1134,
+      1.06,
+      -0.0777
+     ],
+     "colliders": [
+      "head",
+      "neck",
+      "upperChest"
+     ],
+     "stiffness": 0.55,
+     "drag": 0.45,
+     "gravity": 0.12,
+     "radius": 0.022
+    },
+    {
+     "name": "back2",
+     "parent": "head",
+     "bones": [
+      "hair_back2_1",
+      "hair_back2_2",
+      "hair_back2_3"
+     ],
+     "tail_end": [
+      0.0675,
+      1.06,
+      -0.1085
+     ],
+     "colliders": [
+      "head",
+      "neck",
+      "upperChest"
+     ],
+     "stiffness": 0.55,
+     "drag": 0.45,
+     "gravity": 0.12,
+     "radius": 0.022
+    },
+    {
+     "name": "back3",
+     "parent": "head",
+     "bones": [
+      "hair_back3_1",
+      "hair_back3_2",
+      "hair_back3_3"
+     ],
+     "tail_end": [
+      0,
+      1.06,
+      -0.12
+     ],
+     "colliders": [
+      "head",
+      "neck",
+      "upperChest"
+     ],
+     "stiffness": 0.55,
+     "drag": 0.45,
+     "gravity": 0.12,
+     "radius": 0.022
+    },
+    {
+     "name": "back4",
+     "parent": "head",
+     "bones": [
+      "hair_back4_1",
+      "hair_back4_2",
+      "hair_back4_3"
+     ],
+     "tail_end": [
+      -0.0675,
+      1.06,
+      -0.1085
+     ],
+     "colliders": [
+      "head",
+      "neck",
+      "upperChest"
+     ],
+     "stiffness": 0.55,
+     "drag": 0.45,
+     "gravity": 0.12,
+     "radius": 0.022
+    },
+    {
+     "name": "back5",
+     "parent": "head",
+     "bones": [
+      "hair_back5_1",
+      "hair_back5_2",
+      "hair_back5_3"
+     ],
+     "tail_end": [
+      -0.1134,
+      1.06,
+      -0.0777
+     ],
+     "colliders": [
+      "head",
+      "neck",
+      "upperChest"
+     ],
+     "stiffness": 0.55,
+     "drag": 0.45,
+     "gravity": 0.12,
+     "radius": 0.022
+    },
+    {
+     "name": "sideL",
+     "parent": "head",
+     "bones": [
+      "hair_sideL_1",
+      "hair_sideL_2",
+      "hair_sideL_3"
+     ],
+     "tail_end": [
+      0.11,
+      1.2,
+      0.066
+     ],
+     "colliders": [
+      "head",
+      "neck",
+      "upperChest"
+     ],
+     "stiffness": 0.75,
+     "drag": 0.45,
+     "gravity": 0.1,
+     "radius": 0.014
+    },
+    {
+     "name": "sideR",
+     "parent": "head",
+     "bones": [
+      "hair_sideR_1",
+      "hair_sideR_2",
+      "hair_sideR_3"
+     ],
+     "tail_end": [
+      -0.11,
+      1.2,
+      0.066
+     ],
+     "colliders": [
+      "head",
+      "neck",
+      "upperChest"
+     ],
+     "stiffness": 0.75,
+     "drag": 0.45,
+     "gravity": 0.1,
+     "radius": 0.014
+    },
+    {
+     "name": "ribbonL",
+     "parent": "head",
+     "bones": [
+      "hair_ribbonL_1",
+      "hair_ribbonL_2"
+     ],
+     "tail_end": [
+      0.04,
+      1.375,
+      -0.1455
+     ],
+     "colliders": [
+      "head",
+      "neck",
+      "upperChest"
+     ],
+     "stiffness": 0.45,
+     "drag": 0.35,
+     "gravity": 0.1,
+     "radius": 0.01
+    },
+    {
+     "name": "ribbonR",
+     "parent": "head",
+     "bones": [
+      "hair_ribbonR_1",
+      "hair_ribbonR_2"
+     ],
+     "tail_end": [
+      -0.04,
+      1.375,
+      -0.1455
+     ],
+     "colliders": [
+      "head",
+      "neck",
+      "upperChest"
+     ],
+     "stiffness": 0.45,
+     "drag": 0.35,
+     "gravity": 0.1,
+     "radius": 0.01
+    }
+   ],
+   "colliders": [
+    {
+     "name": "head",
+     "bone": "head",
+     "type": "sphere",
+     "centre": [
+      0,
+      1.49,
+      -0.01
+     ],
+     "radius": 0.09
+    },
+    {
+     "name": "neck",
+     "bone": "neck",
+     "type": "capsule",
+     "from": [
+      0,
+      1.38,
+      -0.01
+     ],
+     "to": [
+      0,
+      1.3,
+      -0.01
+     ],
+     "radius": 0.038
+    },
+    {
+     "name": "upperChest",
+     "bone": "upperChest",
+     "type": "capsule",
+     "from": [
+      -0.09,
+      1.25,
+      -0.01
+     ],
+     "to": [
+      0.09,
+      1.25,
+      -0.01
+     ],
+     "radius": 0.062
+    }
+   ]
+  }
+ },
+ "outfit": {
+  "outfit": {
+   "tris": {
+    "tier2": 792,
+    "tier1": 628,
+    "overskirt": 1288,
+    "border": 736,
+    "bodice": 560,
+    "bodytrim": 480,
+    "blouse": 320,
+    "yokeB": 480,
+    "yokeA": 720,
+    "collar": 144,
+    "necktie": 144,
+    "neckfrill": 84,
+    "stars": 180,
+    "chestbow": 144,
+    "gem": 30,
+    "backbow": 346,
+    "puff": 1152,
+    "sleeveband": 264,
+    "frill": 432,
+    "sleevebow": 164,
+    "wristband": 168,
+    "wristfrill": 84,
+    "shoe": 640,
+    "shoetrim": 256,
+    "sole": 428,
+    "strap": 120,
+    "shoebow": 196,
+    "TOTAL": 10980
+   },
+   "colours": {
+    "gown_main": "#CCCAFC",
+    "gown_trim": "#FFFFFF",
+    "metal": "#F0BB55"
+   },
+   "coveredSkin": {
+    "capsules": [
+     {
+      "a": [
+       0.0676,
+       0.012,
+       1.273
+      ],
+      "b": [
+       0.202,
+       0.012,
+       1.1387
+      ],
+      "radius": 0.07
+     },
+     {
+      "a": [
+       -0.0676,
+       0.012,
+       1.273
+      ],
+      "b": [
+       -0.202,
+       0.012,
+       1.1387
+      ],
+      "radius": 0.07
+     }
+    ],
+    "boxes": [
+     {
+      "min": [
+       -0.125,
+       -0.2,
+       1.018
+      ],
+      "max": [
+       0.125,
+       0.2,
+       1.296
+      ]
+     },
+     {
+      "min": [
+       -0.2,
+       -0.1809,
+       -0.01
+      ],
+      "max": [
+       0.2,
+       -0.0847,
+       0.07
+      ]
+     },
+     {
+      "min": [
+       -0.2,
+       -0.1809,
+       -0.01
+      ],
+      "max": [
+       0.2,
+       0.0874,
+       0.038
+      ]
+     },
+     {
+      "min": [
+       -0.2,
+       0.0293,
+       -0.01
+      ],
+      "max": [
+       0.2,
+       0.0874,
+       0.06
+      ]
+     }
+    ]
+   },
+   "tightsPatch": [
+    0.807617,
+    0.083984,
+    0.836914,
+    0.113281
+   ],
+   "springs": "springs.json"
+  },
+  "springs": {
+   "chains": [
+    {
+     "name": "skirt_0",
+     "bones": [
+      "skirt_0_1",
+      "skirt_0_2"
+     ],
+     "stiffness": 1.5,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      6,
+      10
+     ]
+    },
+    {
+     "name": "skirt_1",
+     "bones": [
+      "skirt_1_1",
+      "skirt_1_2"
+     ],
+     "stiffness": 1.5,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      6,
+      10
+     ]
+    },
+    {
+     "name": "skirt_2",
+     "bones": [
+      "skirt_2_1",
+      "skirt_2_2"
+     ],
+     "stiffness": 1.5,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      6,
+      10
+     ]
+    },
+    {
+     "name": "skirt_3",
+     "bones": [
+      "skirt_3_1",
+      "skirt_3_2"
+     ],
+     "stiffness": 1.5,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      6,
+      10
+     ]
+    },
+    {
+     "name": "skirt_4",
+     "bones": [
+      "skirt_4_1",
+      "skirt_4_2"
+     ],
+     "stiffness": 1.5,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      6,
+      10
+     ]
+    },
+    {
+     "name": "skirt_5",
+     "bones": [
+      "skirt_5_1",
+      "skirt_5_2"
+     ],
+     "stiffness": 1.5,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      6,
+      10
+     ]
+    },
+    {
+     "name": "skirt_6",
+     "bones": [
+      "skirt_6_1",
+      "skirt_6_2"
+     ],
+     "stiffness": 1.5,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      6,
+      10
+     ]
+    },
+    {
+     "name": "skirt_7",
+     "bones": [
+      "skirt_7_1",
+      "skirt_7_2"
+     ],
+     "stiffness": 1.5,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      6,
+      10
+     ]
+    },
+    {
+     "name": "sleeve_left_outer",
+     "bones": [
+      "sleeve_left_outer"
+     ],
+     "stiffness": 1.2,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      14
+     ]
+    },
+    {
+     "name": "sleeve_left_inner",
+     "bones": [
+      "sleeve_left_inner"
+     ],
+     "stiffness": 1.2,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      14
+     ]
+    },
+    {
+     "name": "sleeve_right_outer",
+     "bones": [
+      "sleeve_right_outer"
+     ],
+     "stiffness": 1.2,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      14
+     ]
+    },
+    {
+     "name": "sleeve_right_inner",
+     "bones": [
+      "sleeve_right_inner"
+     ],
+     "stiffness": 1.2,
+     "drag": 0.5,
+     "gravity": 0,
+     "radius": 0.02,
+     "maxAngleDeg": [
+      14
+     ]
+    }
+   ],
+   "colliders": [
+    {
+     "bone": "leftUpperLeg",
+     "center": [
+      0.05065000057220459,
+      0.0005000000819563866,
+      0.6277499794960022
+     ],
+     "radius": 0.065
+    },
+    {
+     "bone": "rightUpperLeg",
+     "center": [
+      -0.05065000057220459,
+      0.0005000000819563866,
+      0.6277499794960022
+     ],
+     "radius": 0.065
+    }
+   ],
+   "note": "Blender rest pose, Z up, metres."
+  }
+ },
+ "stats": {
+  "tris": 33728,
+  "drawCalls": 8,
+  "skins": 1,
+  "joints": [
+   100
+  ],
+  "textures": [
+   [
+    "eye_tex",
+    [
+     2048,
+     2048
+    ],
+    433498
+   ],
+   [
+    "gown_main",
+    [
+     2048,
+     2048
+    ],
+    91770
+   ],
+   [
+    "gown_trim",
+    [
+     2048,
+     2048
+    ],
+    180782
+   ],
+   [
+    "hair_map",
+    [
+     2048,
+     2048
+    ],
+    260168
+   ],
+   [
+    "iris_tex",
+    [
+     1024,
+     1024
+    ],
+    23624
+   ],
+   [
+    "accessory_map",
+    [
+     512,
+     512
+    ],
+    6170
+   ],
+   [
+    "skin_swatch",
+    [
+     64,
+     64
+    ],
+    224
+   ],
+   [
+    "face_tex",
+    [
+     2048,
+     2048
+    ],
+    41474
+   ]
+  ],
+  "bytes": 1661308,
+  "rawBytes": 8593816
+ },
+ "warnings": []
+}
