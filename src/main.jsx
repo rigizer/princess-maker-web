@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Dices,
@@ -17,6 +17,7 @@ import {
   MoonStar,
 } from "lucide-react";
 import { Stage } from "./Stage";
+import { bindReadout, createTurntable } from "./turntable";
 import "@fontsource/great-vibes/latin-400.css";
 
 import "./style.css";
@@ -69,13 +70,18 @@ const Sky = React.memo(function Sky() {
     </div>
   );
 });
+function Readout({ turntable }) {
+  const element = useRef();
+  useLayoutEffect(() => bindReadout(element.current, turntable), [turntable]);
+  return <span className="angle" ref={element} />;
+}
 function App() {
   const [lang, setLang] = useState(
     localStorage.lang in languages ? localStorage.lang : "ko",
   );
   const t = { ...languages.en, ...languages[lang] };
   const [tab, select] = useState(0),
-    [angle, setAngle] = useState(0),
+    [turntable] = useState(createTurntable),
     [zoom, setZoom] = useState(6.95),
     [auto, spin] = useState(false);
   const [history, set] = useState(() => [restore(localStorage.princess)]),
@@ -98,18 +104,12 @@ function App() {
   }
   function rotate(value) {
     spin(false);
-    setAngle(((value % 360) + 360) % 360);
+    turntable.turn(value);
   }
   useEffect(() => {
     document.documentElement.lang = lang;
     localStorage.lang = lang;
   }, [lang]);
-  useEffect(() => {
-    if (auto) {
-      const id = setInterval(() => setAngle((v) => (v + 1) % 360), 35);
-      return () => clearInterval(id);
-    }
-  }, [auto]);
   return (
     <main>
       <Sky />
@@ -150,7 +150,13 @@ function App() {
         </div>
       </header>
       <section>
-        <Stage settings={p} angle={angle} zoom={zoom} rotate={rotate} />
+        <Stage
+          settings={p}
+          zoom={zoom}
+          turntable={turntable}
+          onTurn={rotate}
+          loadingText={t.loading}
+        />
         <div className="dock">
           <div>
             <button
@@ -169,18 +175,27 @@ function App() {
             </button>
           </div>
           <div>
-            <button onClick={() => rotate(angle - 30)} aria-label="-30°">
+            <button
+              onClick={() => rotate(turntable.angle - 30)}
+              aria-label="-30°"
+            >
               <ChevronLeft />
             </button>
             <button
               className={auto ? "on" : ""}
               title={t.spin}
-              onClick={() => spin(!auto)}
+              onClick={() => {
+                turntable.spin(!auto);
+                spin(!auto);
+              }}
             >
               <Orbit />
-              {angle}°
+              <Readout turntable={turntable} />
             </button>
-            <button onClick={() => rotate(angle + 30)} aria-label="+30°">
+            <button
+              onClick={() => rotate(turntable.angle + 30)}
+              aria-label="+30°"
+            >
               <ChevronRight />
             </button>
           </div>

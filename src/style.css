@@ -321,8 +321,7 @@ canvas:active {
   gap: 12px;
 }
 .dock div {
-  background: #230f25e8;
-  backdrop-filter: blur(12px);
+  background: #230f25f0;
   padding: 3px;
   box-shadow: 0 3px 15px #200c2566;
 }
@@ -625,5 +624,60 @@ h2 {
   }
   .gallery-caption strong {
     font-size: 12px;
+  }
+}
+.angle {
+  display: inline-block;
+  width: 2.5em;
+  text-align: left;
+  contain: strict;
+  height: 1.2em;
+  line-height: 1.2em;
+}
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  color: #ffe2b4;
+  font-size: 14px;
+  pointer-events: none;
+}
+.loading i {
+  font-size: 30px;
+  font-style: normal;
+  animation: twinkle 1.4s ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.35;
+    transform: rotate(-20deg) scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading i {
+    animation: none;
+  }
+}
+.meter {
+  position: absolute;
+  left: 8px;
+  bottom: 72px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #120815d9;
+  color: #c9ffd5;
+  font: 11px/1.5 monospace;
+  white-space: pre;
+  pointer-events: none;
+  contain: content;
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .meter {
+    top: 8px;
+    bottom: auto;
+    font-size: 10px;
   }
 }
