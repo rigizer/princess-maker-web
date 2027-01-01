@@ -37,7 +37,7 @@ import {
   offered,
   range,
   shots,
-  styles,
+  label,
   tabs,
   preset,
   randomize,
@@ -236,12 +236,12 @@ const Field = memo(function Field({
             return (
               <button
                 key={color}
-                title={t[color] || color}
+                title={label(t, styleId, k, color) || color}
                 className={choice === v ? "selected" : ""}
                 style={{ background: color }}
                 onClick={() => onPick(k, choice)}
               >
-                {t[color]}
+                {label(t, styleId, k, color)}
               </button>
             );
           })}
@@ -273,9 +273,7 @@ function App() {
     [turntable] = useState(createTurntable),
     [zoom, setZoom] = useState(6.95),
     [shot, setShot] = useState("near"),
-    [auto, spin] = useState(false),
-    // 나이 변형이 있는 프린세스 모델을 쓸 수 있는지. 불러온 뒤에 확정된다.
-    [ageable, setAgeable] = useState(true);
+    [auto, spin] = useState(false);
   const [history, set] = useState(() => [restore(localStorage.princess)]),
     [index, go] = useState(0);
   const p = history[index],
@@ -298,7 +296,7 @@ function App() {
   const open = useHandler((i) => {
     select(i);
     setShot(shots[i]);
-    if (styles.find(({ id }) => id === p.styleId).age) setZoom(6.95);
+    setZoom(6.95);
   });
   const rotate = useHandler((value) => {
     spin(false);
@@ -333,7 +331,7 @@ function App() {
     setZoom(6.95);
     setShot("near");
   });
-  const random = useHandler(() => edit(randomize(ageable)));
+  const random = useHandler(() => edit(randomize()));
   useEffect(() => {
     document.documentElement.lang = lang;
     localStorage.lang = lang;
@@ -349,8 +347,7 @@ function App() {
           shot={shot}
           turntable={turntable}
           onTurn={rotate}
-          loadingText={t.loading}
-          onAgeable={setAgeable}
+          t={t}
         />
         <Dock
           t={t}
@@ -375,13 +372,6 @@ function App() {
         <article key={title}>
           {keys.split(" ").map((k) => {
             if (!offered(p, k)) return null;
-            // 모델 파일이 있어야 하는 항목은 불러온 모델이 지원할 때만 보여 준다.
-            if (
-              !ageable &&
-              styles.find(({ id }) => id === p.styleId).age &&
-              ["age", "tip", "lids", "glint", "pose"].includes(k)
-            )
-              return null;
             return (
               <Field
                 key={k}
