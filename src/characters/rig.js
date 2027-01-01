@@ -335,7 +335,17 @@ export function createRig({ scene, config }, style) {
 
   // 슬라이더를 끄는 동안에는 설정이 프레임마다 바뀐다. 바뀐 설정에 딸린 것만 고친다.
   const painted = {},
-    body = ["age", "height", "build", "bust", "waist", "hips", "arm", "pose"];
+    body = [
+      "age",
+      "height",
+      "build",
+      "bust",
+      "waist",
+      "hips",
+      "arm",
+      "length",
+      "pose",
+    ];
   let applied = {},
     shown = false,
     colours = keepColours();

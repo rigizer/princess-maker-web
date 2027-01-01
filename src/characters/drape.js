@@ -70,6 +70,8 @@ export function createDrape({
   return {
     settle(weights) {
       if (!locks.length) return;
+      // 길이를 다 줄이기 전에 완전히 풀어야 목덜미에 접힌 자국이 남지 않는다.
+      const short = Math.min(1, (weights.hair_short ?? 0) * 1.35);
       carry(chest, upper);
       carry(hips, lower);
       for (const { links, path, shifts, laid } of locks) {
@@ -105,6 +107,14 @@ export function createDrape({
           bone.updateMatrix();
           bone.updateWorldMatrix(false, true);
         }
+        // 짧은 머리는 아래쪽 마디에 묶인 채 위로 올라와 있어서, 마디를 눕힌 만큼 접힌다.
+        if (!short) continue;
+        for (const { bone, posed, bind } of links) {
+          bone.quaternion.slerp(bind, short);
+          posed.copy(bone.quaternion);
+          bone.updateMatrix();
+        }
+        links[0].bone.updateWorldMatrix(false, true);
       }
     },
   };
