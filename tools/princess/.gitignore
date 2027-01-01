@@ -6,11 +6,13 @@ tex/
 *.blend
 *.blend1
 *.glb
-hands/poses.json
-hands/renders/
+body/hands/poses.json
+body/hands/renders/
 body/measures.json
+body/princess.json
 body/poses_delta.json
-body/.assemble.json
+body/poses_view.json
+assemble/.assemble.json
 outfit/outfit.json
 outfit/springs.json
 hair/springs.json

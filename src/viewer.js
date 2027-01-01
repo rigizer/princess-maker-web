@@ -45,6 +45,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     canvas,
     alpha: true,
     antialias: true,
+    stencil: true, // 앞머리 그림자를 얼굴 안에만 그린다.
   });
   const camera = new T.OrthographicCamera(-3, 3, 3, -3, 0.1, 80),
     scene = new T.Scene();

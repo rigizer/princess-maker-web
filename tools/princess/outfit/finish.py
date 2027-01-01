@@ -1,4 +1,5 @@
 # ------------------------------------------------------------------ mesh, materials, bones, morphs, hand-off json (run by build.py)
+exec(compile(open(H+'/occlude.py').read(),'occlude.py','exec'))
 use=np.zeros(len(V),bool)
 for f_ in F:use[list(f_)]=True
 ix=np.cumsum(use)-1;V=np.array(V)[use];N=unit(np.array(N)[use]);W=[w for w,k in zip(W,use) if k];C=[c for c,k in zip(C,use) if k];F=[[int(ix[i]) for i in f_] for f_ in F];n=len(V)
@@ -22,10 +23,10 @@ def chain(nm,pts,par):
         b=eb.new(f'{nm}_{i+1}' if len(pts)>2 else nm);b.head=inv@Vector(pts[i]);b.tail=inv@Vector(pts[i+1]);b.parent=eb[par] if i==0 else eb[f'{nm}_{i}']
     chains.append((nm,[f'{nm}_{i+1}' for i in range(len(pts)-1)] if len(pts)>2 else [nm]))
 for c in range(NCH):
-    p=c/NCH*2*PI;q=[pol(p,z,float(prof(np.array([p]),np.array([z]))[0])) for z in(.945,.74,.50)];chain(f'skirt_{c}',q,'hips')
+    p=c/NCH*2*PI;q=[pol(p,z,float(prof(np.array([p]),np.array([z]))[0])) for z in map(float,(Z(.955),Z(.74),Z(.50)))];chain(f'skirt_{c}',q,'hips')
 for s,nm in((1,'left'),(-1,'right')):
     J0,J1=JT[nm+'UpperArm'],JT[nm+'LowerArm'];ax=unit(J1-J0);ou=unit(np.array([s*1.,0,0])-ax*(ax[0]*s))
-    for k,d in(('outer',1),('inner',-1)):chain(f'sleeve_{nm}_{k}',[J0+ax*.155+ou*d*.036,J0+ax*.215+ou*d*.058],nm+'UpperArm')
+    for k,d in(('outer',1),('inner',-1)):chain(f'sleeve_{nm}_{k}',[J0+ax*(SLV[0]+.004)+ou*d*SLV[1],J0+ax*(SLV[0]+.044)+ou*d*(SLV[1]+.018)],nm+'UpperArm')
 bpy.ops.object.mode_set(mode='OBJECT');names={b.name for b in ARM.data.bones}
 for i,w in enumerate(W):
     for g,x in norm(w).items():
@@ -40,12 +41,12 @@ try:
     for k_ in me.shape_keys.key_blocks[1:]:
         if k_.name.startswith(('build','waist','hips')):c=np.empty(n*3);k_.data.foreach_get('co',c);c=c.reshape(-1,3);k_.data.foreach_set('co',(V+(c-V)*dm[:,None]).ravel())
     # the shaped waist of the bodice is let out again for the young figure: a straight, simple cut
-    kb=me.shape_keys.key_blocks['age_young'];c=np.empty(n*3);kb.data.foreach_get('co',c);c=c.reshape(-1,3);ph=np.arctan2(V[:,0],-(V[:,1]-CY));r_=np.hypot(V[:,0],V[:,1]-CY);bm=(r_<bodr0(ph,V[:,2])+.008)*(V[:,2]>.945)*(V[:,2]<1.2)*(1-sk)*np.array([1-min(1,sum(x for g,x in w.items() if isarm(g))) for w in W])
+    kb=me.shape_keys.key_blocks['age_young'];c=np.empty(n*3);kb.data.foreach_get('co',c);c=c.reshape(-1,3);ph=np.arctan2(V[:,0],-(V[:,1]-CY));r_=np.hypot(V[:,0],V[:,1]-CY);bm=(r_<bodr0(ph,V[:,2])+.008)*(V[:,2]>Z(.945))*(V[:,2]<Z(1.2))*(1-sk)*np.array([1-min(1,sum(x for g,x in w.items() if isarm(g))) for w in W])
     c[:,:2]+=(unit(np.stack([V[:,0],V[:,1]-CY],1))*(cinch(ph,V[:,2])*bm)[:,None]);kb.data.foreach_set('co',c.ravel())
 except Exception as e:print('no morphs:',e)
 if 'metal_old' in bpy.data.materials:pass
 bpy.ops.wm.save_as_mainfile(filepath=OUT)
 json.dump(dict(chains=[dict(name=a_,bones=b_,stiffness=1.5 if a_.startswith('skirt') else 1.2,drag=.5,gravity=0,radius=.02,maxAngleDeg=[6,10] if a_.startswith('skirt') else [14,18][:len(b_)]) for a_,b_ in chains],colliders=[dict(bone=nm+'UpperLeg',center=[float(x) for x in JT[nm+'UpperLeg']*.5+JT[nm+'LowerLeg']*.5],radius=.065) for nm in('left','right')],note='Blender rest pose, Z up, metres.'),open(H+'/springs.json','w'),indent=1)
-cs=[dict(a=(JT[nm+'UpperArm']-unit(JT[nm+'LowerArm']-JT[nm+'UpperArm'])*.05).round(4).tolist(),b=(JT[nm+'UpperArm']+unit(JT[nm+'LowerArm']-JT[nm+'UpperArm'])*.140).round(4).tolist(),radius=.07) for nm in('left','right')]
-json.dump(dict(tris=ST,colours=dict(gown_main='#CCCAFC',gown_trim='#FFFFFF',metal='#F0BB55'),coveredSkin=dict(capsules=cs,boxes=[dict(min=[-.125,-.2,1.018],max=[.125,.2,1.296]),*FEET]),tightsPatch=[round(x,6) for x in((P.R['tights'][0]+2)/P.TX,1-(P.R['tights'][3]-2)/P.TX,(P.R['tights'][2]-2)/P.TX,1-(P.R['tights'][1]+2)/P.TX)],springs='springs.json'),open(H+'/outfit.json.tmp','w'),indent=1,default=float);os.replace(H+'/outfit.json.tmp',H+'/outfit.json')   # never a half-written file
+cs=[dict(a=(JT[nm+'UpperArm']-unit(JT[nm+'LowerArm']-JT[nm+'UpperArm'])*.05).round(4).tolist(),b=(JT[nm+'UpperArm']+unit(JT[nm+'LowerArm']-JT[nm+'UpperArm'])*(SLV[0]-.012)).round(4).tolist(),radius=round(float(.054*ka),4)) for nm in('left','right')]
+json.dump(dict(tris=ST,colours=dict(gown_main='#C4BFFC',gown_trim='#FFFFFF',metal='#F0BB55'),coveredSkin=dict(capsules=cs,boxes=[dict(min=[-.125,-.2,round(WZ+.006,4)],max=[.125,.2,round(float(Z(1.296)),4)]),*FEET]),tightsPatch=[round(x,6) for x in((P.R['tights'][0]+2)/P.TX,1-(P.R['tights'][3]-2)/P.TX,(P.R['tights'][2]-2)/P.TX,1-(P.R['tights'][1]+2)/P.TX)],springs='springs.json',skirtRadius=SKR),open(H+'/outfit.json.tmp','w'),indent=1,default=float);os.replace(H+'/outfit.json.tmp',H+'/outfit.json')   # never a half-written file
 print('TRIS',ST,'verts',n,'morphs',morphs)
