@@ -132,11 +132,13 @@ npm test
 npm run bench
 ```
 
-390×844 화면에서 CPU를 4배와 6배로 늦춰 여섯 스타일의 프레임당 CPU 시간, 드로우콜, 삼각형, 메모리 할당량을 잽니다. GPU가 그리는 시간은 빠져 있으므로 이 수치로 휴대폰의 fps를 판단할 수 없습니다. 실제 fps는 휴대폰에서 `?fps=1`로 확인하세요. `-- --stand-in`을 붙이면 프린세스를 시험용 마네킹으로 잽니다.
+390×844 화면에서 CPU를 4배와 6배로 늦춰 여섯 스타일의 프레임당 CPU 시간, 드로우콜, 삼각형, 메모리 할당량을 잽니다. GPU가 그리는 시간은 빠져 있으므로 이 수치로 휴대폰의 fps를 판단할 수 없습니다. 실제 fps는 휴대폰에서 `?fps=1`로 확인하세요. `-- --stand-in`을 붙이면 프린세스를 시험용 마네킹으로 잽니다. 저장소 밖의 모델은 `-- --model 폴더`로 잽니다.
 
 ### 프린세스 모델 파일
 
 `public/models/princess.json`과 `princess.glb`를 함께 둡니다. 키 172cm가 1.72 단위인 정면(+Z) 모델이어야 하고 발이 원점에 있어야 합니다. 뼈 이름은 VRM 휴머노이드 이름을 따릅니다. 재질 이름은 `skin`, `skin_face`, `face`, `iris`, `hair`, `gown_main`, `gown_trim`, `metal`입니다. 모프 이름은 [rig.js](src/princess/rig.js)에서 확인할 수 있습니다. meshopt와 WebP로 압축한 GLB도 읽습니다.
+
+색을 바꿀 수 있는 재질(`skin`, `skin_face`, `iris`, `hair`, `gown_main`)의 텍스처는 무채색에 가깝게 그리고, 재질 색은 설정한 색으로 바뀝니다. 정점색은 색이 아니라 세기입니다. R은 외곽선 굵기, G는 빛, B는 윤기이며 `face`에서 B가 0이면 눈썹처럼 머리색을 입습니다. 외곽선을 포함한 드로우콜은 12번을 넘지 않아야 합니다.
 
 `princess.json`은 `{}`만 있어도 됩니다. 필요한 항목만 적어 기본값을 바꿉니다.
 
@@ -144,12 +146,12 @@ npm run bench
 | --- | --- |
 | `model` | `princess.glb`. 파일을 교체할 때 이름을 바꾸면 이전 캐시를 피할 수 있습니다. |
 | `height` | `1.72`. 왕관을 뺀 키입니다. |
-| `figure` | 나이와 키의 비율입니다. `crown`은 왕관을 뺀 높이, `figurePerCm`은 키 1cm에 해당하는 길이, `armGain`은 팔 길이의 반영 비율, `headHeightExponent`는 키에 따라 머리가 커지는 정도입니다. `table`에는 나이별 등신(`heads`)과 팔 길이 배율(`arm`)을 적습니다. 나이를 지원하려면 `age_young`(13세에서 1)과 `age_mature`(30세에서 1) 모프가 있어야 합니다. 기준 형상은 18세입니다. `age_young__blink_L`처럼 두 모프 이름을 `__`로 이은 모프에는 두 값의 곱이 들어갑니다. |
+| `figure` | 나이와 키의 비율입니다. `crown`은 왕관을 뺀 높이, `figurePerCm`은 키 1cm에 해당하는 길이, `armGain`은 팔 길이의 반영 비율, `headHeightExponent`는 키에 따라 머리가 커지는 정도입니다. `table`에는 나이별 등신(`heads`)과 팔, 몸통, 목의 배율(`arm`, `spine`, `neck`)을 적습니다. 몸통과 목의 배율에는 관절 높이 `spineY`, `neckY`, `headJointY`가 필요합니다. 나이를 지원하려면 `age_young`(13세에서 1)과 `age_mature`(30세에서 1) 모프가 있어야 합니다. 기준 형상은 18세입니다. `age_young__blink_L`처럼 두 모프 이름을 `__`로 이은 모프에는 두 값의 곱이 들어갑니다. |
 | `bones` | `{ "head": "실제 뼈 이름" }` 형식으로 이름이 다른 뼈를 연결합니다. |
 | `pose` | `{ "leftUpperArm": [x, y, z] }` 형식의 기본 자세입니다. 모델 축을 기준으로 한 각도나 쿼터니언입니다. `poses`와 `recommendedPose`로 적을 때는 뼈의 부모 좌표 쿼터니언을 씁니다. 없으면 벌린 팔을 몸 옆으로 내립니다. |
 | `tints` | 재질과 색상 설정의 연결입니다. 예를 들어 `{ "gown_trim": "dress" }`로 적습니다. |
-| `outline` | 외곽선을 그릴 재질 이름의 목록입니다. |
-| `springs` | `[{ "group": "hair", "bones": ["hair_0", "hair_1"], "frequency": 1.5, "damping": 0.32, "limit": 14, "inward": 3 }]`. 없으면 `hair_*`와 `skirt_*` 뼈에서 찾습니다. |
+| `materials` | `{ "hair": { "gloss": 0.4 } }` 형식으로 재질의 명암과 외곽선 값을 바꿉니다. 항목은 [soft.js](src/princess/soft.js)의 `kinds`와 같습니다. 재질의 사용자 속성에 `soft_gloss`처럼 적어도 됩니다. |
+| `springs` | `[{ "group": "hair", "bones": ["hair_0", "hair_1"], "frequency": 1.5, "damping": 0.32, "limit": 14, "inward": 3 }]`. 없으면 `hair_*`, `skirt_*`, `sleeve_*` 뼈에서 찾습니다. `outfit.springs.chains`에 소매 사슬과 마디별 한도(`maxAngleDeg`)를 더할 수 있습니다. |
 | `expressions` | `{ "wink": { "blink_L": 1, "smile": 0.7 }, "closes": ["joy"] }` 형식의 표정입니다. `closes`에는 눈까지 감기는 모프를 적습니다. |
 
 ## 개발과 기여
