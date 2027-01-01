@@ -4,11 +4,36 @@ import * as T from "three";
 // 흔들리고, 모델 공간에서 풀기 때문에 회전 버튼으로 각도가 튀어도 터지지 않는다.
 const groups = {
   hair: { frequency: 1.5, damping: 0.32, limit: 14, inward: 3, breeze: 0.05 },
+  // 등에 기댄 긴 뒷머리는 좌우로 쓸리고 몸 쪽으로는 거의 들어가지 않는다.
+  back: {
+    frequency: 1.05,
+    damping: 0.4,
+    limit: 9,
+    inward: 0.3,
+    breeze: 0.012,
+    facing: [0, 0, -1],
+  },
+  side: {
+    frequency: 1.6,
+    damping: 0.36,
+    limit: 9,
+    inward: 0.5,
+    breeze: 0.025,
+    facing: [0, 0, 1],
+  },
+  // 앞머리는 눈을 가리거나 이마를 파고들지 않을 만큼만 떨린다.
+  fringe: { frequency: 2.8, damping: 0.4, limit: 2.5, inward: 0, breeze: 0.01 },
+  ribbon: { frequency: 1.7, damping: 0.3, limit: 16, inward: 1, breeze: 0.06 },
   skirt: { frequency: 1.15, damping: 0.42, limit: 9, inward: 2, breeze: 0.03 },
   sleeve: { frequency: 1.9, damping: 0.45, limit: 9, inward: 3, breeze: 0.03 },
 };
 const MAX_TURN = 7; // rad/s. 빠른 드래그에서 머리가 뒤집히지 않는 한도
 
+// 머리 사슬은 이름에 적힌 부위(hair_back1)에 따라 흔들리는 정도가 다르다.
+const groupOf = (name) => {
+  const [, group, part] = /^(hair|skirt|sleeve)_([a-z]*)/.exec(name) ?? [];
+  return group === "hair" && part in groups ? part : group;
+};
 // outfit은 옷이 몸에 파고들지 않도록 정한 사슬이다. 마디마다 maxAngleDeg를 넘지 않는다.
 export function findChains(bones, config, outfit = []) {
   const given = config?.chains ?? config;
@@ -23,7 +48,7 @@ export function findChains(bones, config, outfit = []) {
       ...outfit.filter((chain) => !chain.bones.some((name) => known.has(name))),
     ].map((chain) => ({
       ...chain,
-      group: chain.group ?? chain.kind ?? pattern.exec(chain.bones[0])?.[1],
+      group: chain.group ?? groupOf(chain.bones[0]),
       limits: limits.get(chain.bones[0]),
     }));
   }
@@ -38,7 +63,7 @@ export function findChains(bones, config, outfit = []) {
       next = next.children.find((child) => child.isBone)
     )
       names.push(next.name);
-    chains.push({ group, bones: names });
+    chains.push({ group: groupOf(name), bones: names });
   }
   return chains;
 }
@@ -52,34 +77,44 @@ export function createSprings(chains, describe) {
     if (!base) continue;
     const group = { ...base, ...chain };
     chain.bones.forEach((name, depth) => {
-      const joint = describe(name);
-      if (!joint) return;
-      const outward = new T.Vector3(joint.tail.x, 0, joint.tail.z);
-      if (outward.lengthSq() < 1e-6) outward.set(0, 0, -1);
-      joints.push({ ...joint, outward: outward.normalize() });
+      if (!describe(name)) return;
       settings.push({
+        name,
         // 끝으로 갈수록 늦게 따라와 물결처럼 이어진다.
         omega: 2 * Math.PI * group.frequency * 0.9 ** depth,
         damping: group.damping,
-        limit:
-          joint.length *
-          Math.tan(
-            (Math.min(group.limit, group.limits?.[depth] ?? Infinity) *
-              Math.PI) /
-              180,
-          ),
-        inward: joint.length * Math.tan((group.inward * Math.PI) / 180),
+        lean: Math.tan(
+          (Math.min(group.limit, group.limits?.[depth] ?? Infinity) * Math.PI) /
+            180,
+        ),
+        press: Math.tan((group.inward * Math.PI) / 180),
+        facing: group.facing,
         breeze: group.breeze,
-        phase: joints.length * 1.7,
+        phase: (settings.length + 1) * 1.7,
       });
     });
   }
-  const offset = new Float32Array(joints.length * 3),
-    speed = new Float32Array(joints.length * 3);
+  // 체형이나 자세가 바뀌면 마디의 기본 방향과 길이를 다시 잰다.
+  function measure() {
+    settings.forEach((setting, i) => {
+      const joint = describe(setting.name),
+        outward = setting.facing
+          ? new T.Vector3(...setting.facing)
+          : new T.Vector3(joint.tail.x, 0, joint.tail.z);
+      if (outward.lengthSq() < 1e-6) outward.set(0, 0, -1);
+      joints[i] = { ...joint, outward: outward.normalize() };
+      setting.limit = joint.length * setting.lean;
+      setting.inward = joint.length * setting.press;
+    });
+  }
+  measure();
+  const offset = new Float32Array(settings.length * 3),
+    speed = new Float32Array(settings.length * 3);
   const axis = new T.Vector3(),
     bend = new T.Vector3(),
     turn = new T.Quaternion();
-  let angular = 0;
+  let angular = 0,
+    hold = 1;
 
   function pose(i) {
     const { bone, rest, toParent, direction, length } = joints[i];
@@ -96,7 +131,15 @@ export function createSprings(chains, describe) {
   }
 
   return {
-    count: joints.length,
+    count: settings.length,
+    // 짧은 머리는 어깨 바로 위에서 끝나므로 옆으로 쓸리는 폭을 줄인다. short는 0에서 1.
+    trim(short) {
+      hold = 1 - 0.75 * short;
+    },
+    measure() {
+      measure();
+      for (let i = 0; i < joints.length; i++) pose(i);
+    },
     reset() {
       offset.fill(0);
       speed.fill(0);
@@ -145,9 +188,10 @@ export function createSprings(chains, describe) {
         bend.addScaledVector(direction, -bend.dot(direction));
         const depth = bend.dot(outward);
         if (depth < -s.inward) bend.addScaledVector(outward, -s.inward - depth);
-        const size = bend.length();
-        if (size > s.limit) {
-          bend.multiplyScalar(s.limit / size);
+        const size = bend.length(),
+          limit = s.facing ? s.limit * hold : s.limit;
+        if (size > limit) {
+          bend.multiplyScalar(limit / size);
           speed[at] *= brake;
           speed[at + 1] *= brake;
           speed[at + 2] *= brake;

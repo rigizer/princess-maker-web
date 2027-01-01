@@ -38,5 +38,18 @@
   "idol": "Idol",
   "princess": "Princess",
   "shrine": "Shrine Maiden",
+  "tip": "Hair tip color",
+  "lids": "Eye shape",
+  "glint": "Eye highlight",
+  "pose": "Pose",
+  "round": "Round",
+  "droopy": "Droopy",
+  "upturned": "Upturned",
+  "clear": "Clear",
+  "sparkle": "Sparkle",
+  "dew": "Dew",
+  "joined": "Hands joined",
+  "heart": "Hand on heart",
+  "open": "Open arms",
   "loading": "Loading character"
 }

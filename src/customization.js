@@ -45,6 +45,19 @@ export const fields = {
     "#8cc0ff",
   ],
   hair: colors,
+  tip: [
+    "#ffc2e9",
+    "#fb86ba",
+    "#f4a07f",
+    "#ffe08f",
+    "#a9dcb4",
+    "#8ccbf2",
+    "#b39cf0",
+    "#fff6ee",
+    "#5b3a4a",
+  ],
+  lids: ["round", "droopy", "upturned"],
+  glint: ["clear", "sparkle", "dew"],
   length: [0, 100, 66],
   dress: [
     "#9b194e",
@@ -56,16 +69,21 @@ export const fields = {
     "#fff3e0",
     "#f05691",
     "#cc253c",
-    "#cccafc",
+    "#c4bffc",
   ],
   mood: ["normal", "wink", "smile"],
+  pose: ["joined", "heart", "open"],
 };
+// 색이 아니라 이름으로 고르는 항목은 선택지의 순서를 저장한다.
+export const named = (key) => /^[a-z]/.test(fields[key][0]);
+// 탭마다 프린세스를 비추는 구도
+export const shots = ["full", "bust", "bust", "full", "bust"];
 export const tabs = [
   ["body", PersonStanding, "age height build bust waist hips arm skin"],
-  ["faceTab", VenetianMask, "face eyes skin"],
-  ["hairTab", Wind, "hair length"],
+  ["faceTab", VenetianMask, "face lids eyes glint skin"],
+  ["hairTab", Wind, "hair tip length"],
   ["style", Shirt, "dress"],
-  ["moodTab", Smile, "mood"],
+  ["moodTab", Smile, "mood pose"],
 ];
 
 // Persisted IDs are stable even if the gallery is reordered.
@@ -154,10 +172,15 @@ export const styles = [
       arm: 59,
       face: 55,
       hair: "#fff0c2",
-      dress: "#cccafc",
+      dress: "#c4bffc",
       eyes: "#8cc0ff",
       skin: "#fff0e5",
       length: 80,
+      // 모델 파일이 있는 스타일에서만 고를 수 있다.
+      tip: "#ffc2e9",
+      lids: 0,
+      glint: 0,
+      pose: 0,
     },
   },
   {
@@ -200,7 +223,7 @@ export function atAge(table, age) {
 // 18세 미만에서는 가슴과 엉덩이를 조절하지 않는다. 저장한 값은 그대로 둔다.
 export const isMinor = (settings) => settings.age < 18;
 export const offered = (settings, key) =>
-  !(isMinor(settings) && (key === "bust" || key === "hips"));
+  key in settings && !(isMinor(settings) && (key === "bust" || key === "hips"));
 // 키를 직접 정하지 않았다면 나이에 맞는 추천 키를 따라간다.
 export function change(settings, key, value) {
   const next = { ...settings, [key]: value },
@@ -232,8 +255,8 @@ export function randomize(ageable = true) {
   const result = preset(pick(styles).id);
   if ("ownHeight" in result) result.ownHeight = true;
   for (const [key, options] of Object.entries(fields)) {
-    if (key === "mood")
-      result[key] = Math.floor(Math.random() * options.length);
+    if (!(key in result)) continue;
+    if (named(key)) result[key] = Math.floor(Math.random() * options.length);
     else if (typeof options[0] === "number") {
       let [min, max] = range(result.styleId, key);
       if (key === "age" && !ageable) min = Math.max(min, 18);
@@ -242,6 +265,8 @@ export function randomize(ageable = true) {
   }
   return result;
 }
+// 색상표에서 바뀐 색. 예전 저장본의 색을 가장 가까운 새 색으로 옮긴다.
+const renamed = { "#cccafc": "#c4bffc" };
 // 저장본이 없으면 프린세스로 시작한다.
 export function restore(snapshot) {
   if (!snapshot) return preset(4);
@@ -249,15 +274,15 @@ export function restore(snapshot) {
     const saved = JSON.parse(snapshot);
     const result = preset(saved?.styleId);
     for (const [key, options] of Object.entries(fields)) {
-      const value = saved?.[key];
-      const allowed =
-        key === "mood"
-          ? Number.isInteger(value) && value >= 0 && value < options.length
-          : typeof options[0] === "number"
-            ? Number.isInteger(value) &&
-              value >= range(result.styleId, key)[0] &&
-              value <= range(result.styleId, key)[1]
-            : options.includes(value);
+      if (!(key in result)) continue;
+      const value = renamed[saved?.[key]] ?? saved?.[key];
+      const allowed = named(key)
+        ? Number.isInteger(value) && value >= 0 && value < options.length
+        : typeof options[0] === "number"
+          ? Number.isInteger(value) &&
+            value >= range(result.styleId, key)[0] &&
+            value <= range(result.styleId, key)[1]
+          : options.includes(value);
       if (allowed) result[key] = value;
       // 20~60세였던 예전 저장값은 새 범위의 가장 많은 나이로 옮긴다.
       else if (

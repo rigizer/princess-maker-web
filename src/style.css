@@ -64,6 +64,8 @@ section,
   stroke-width: 0.65;
   opacity: 0.56;
   filter: drop-shadow(0 0 5px #ffbf88);
+  /* 선이 얼굴과 몸을 가로지르지 않게 가운데를 비운다. */
+  mask: radial-gradient(ellipse 36% 78% at 50% 44%, transparent 55%, #000);
 }
 header,
 .actions,
@@ -305,7 +307,44 @@ section {
   top: 0;
   bottom: 0;
 }
+/* 100px이 모델의 1m다. 위치와 크기는 카메라를 따라간다. */
+.glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+.glow i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, #ff9fc9, transparent);
+}
+.glow i:first-child {
+  top: -112px;
+  width: 190px;
+  height: 250px;
+  opacity: 0.34;
+}
+.glow i:nth-child(2) {
+  width: 190px;
+  height: 27px;
+  opacity: 0.62;
+}
+.glow i:last-child {
+  width: 58px;
+  height: 8px;
+  background: radial-gradient(
+    closest-side,
+    #2b0c28,
+    #2b0c28aa 45%,
+    transparent
+  );
+}
 canvas {
+  position: relative;
   width: 100%;
   height: 100%;
   touch-action: none;
@@ -387,6 +426,8 @@ canvas:active {
   }
   section {
     min-height: 0;
+    /* 빛이 머리글 쪽으로는 이어지고 아래 패널에는 비치지 않게 한다. */
+    clip-path: inset(-57px 0 0);
   }
   .dock {
     bottom: 8px;
@@ -500,6 +541,7 @@ canvas:active {
   input {
     margin: 10px 0 8px;
   }
+  .field:has(.palette:is([data-field="lids"], [data-field="glint"])),
   .field:has(.palette[data-field="skin"]) {
     display: grid;
     grid-template-columns: auto 1fr;
