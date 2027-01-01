@@ -1,7 +1,7 @@
 import { createServer } from "vite";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { Quaternion, Vector3 } from "three";
 import { routeStandIn } from "./scripts/stand-in.mjs";
 import { createQuality, estimateRefresh } from "./src/quality.js";
@@ -102,6 +102,7 @@ try {
   await checkLoop(page, portrait);
   await checkPrincess(browser, url, errors);
   await checkAge(browser, url, errors);
+  await checkModel(browser, url, errors);
   await checkJoinedHands(browser, url);
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
@@ -711,6 +712,99 @@ async function checkAge(browser, url, errors) {
   await slider("Age").waitFor({ state: "detached" });
   await page.locator('[data-style-id="1"]').click();
   assert.deepEqual(await limits(), ["20", "60"]);
+  await context.close();
+}
+
+// 저장소의 프린세스 모델이 용량과 드로우콜 기준을 지키고 모든 설정에 반응하는지 본다.
+async function checkModel(browser, url, errors) {
+  const folder = "public/models/";
+  const config = JSON.parse(readFileSync(folder + "princess.json", "utf8"));
+  const file = config.model ?? "princess.glb";
+  assert(statSync(folder + file).size < 5_000_000);
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  const problems = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" || /models|프린세스/.test(message.text()))
+      problems.push(message.text());
+  });
+  await page.addInitScript(() => (localStorage.lang = "en"));
+  await page.goto(url + "?debug=1&quality=0");
+  await page.locator('[data-style-id="4"]').click();
+  await page.waitForFunction(() => window.atelier.state.authored);
+  const slider = (label) => page.getByLabel(label, { exact: true });
+  const settle = () => page.waitForTimeout(300);
+  const look = () =>
+    page.evaluate(() => {
+      const { rig, camera, calls } = window.atelier.state,
+        { top, bottom, height } = document
+          .querySelector("canvas")
+          .getBoundingClientRect(),
+        dock = document.querySelector(".dock").getBoundingClientRect();
+      let triangles = 0;
+      const seen = new Set();
+      let root = rig.bones.get("head");
+      while (root.parent) root = root.parent;
+      root.traverse(({ geometry }) => {
+        if (geometry && !seen.has(geometry)) {
+          seen.add(geometry);
+          triangles += geometry.index.count / 3;
+        }
+      });
+      const row = (y) =>
+        top + ((camera.top - y) / (camera.top - camera.bottom)) * height;
+      return {
+        calls,
+        triangles,
+        crown: row(rig.frame.top) - top,
+        shoes: dock.top - row(0),
+        inside: row(0) < bottom,
+      };
+    });
+  const morph = (name) =>
+    page.evaluate((key) => window.atelier.state.rig.morph(key), name);
+  await settle();
+  for (const key of ["Home", "End"]) {
+    await slider("Age").press(key);
+    await settle();
+    const view = await look();
+    assert(view.calls <= 12 && view.triangles <= 35000, JSON.stringify(view));
+    // 기본 확대에서는 왕관부터 구두까지 조작부에 가리지 않는다.
+    assert(
+      view.crown > 0 && view.shoes > 0 && view.inside,
+      JSON.stringify(view),
+    );
+    assert.equal(await morph(key === "Home" ? "age_young" : "age_mature"), 1);
+  }
+  for (const [tab, label, low, high] of [
+    ["Body", "Build", "build_min", "build_max"],
+    ["Body", "Bust", "bust_min", "bust_max"],
+    ["Body", "Waist", "waist_min", "waist_max"],
+    ["Body", "Hips", "hips_min", "hips_max"],
+    ["Face", "Face shape · jaw width", "jaw_min", "jaw_max"],
+    ["Hair", "Hair length", "hair_short", "hair_long"],
+  ]) {
+    await page.locator("nav").getByText(tab, { exact: true }).click();
+    await slider(label).press("Home");
+    await settle();
+    assert.equal(await morph(low), 1, label);
+    await slider(label).press("End");
+    await settle();
+    assert.equal(await morph(high), 1, label);
+  }
+  await page.locator("nav").getByText("Mood", { exact: true }).click();
+  await page.getByText("Smile", { exact: true }).click();
+  await settle();
+  assert.equal(await morph("joy"), 1);
+  await page.getByText("Wink", { exact: true }).click();
+  await settle();
+  assert.equal(await morph("blink_L"), 1);
+  assert.equal(await morph("blink_R"), 0);
+  assert.deepEqual(problems, []);
   await context.close();
 }
 
