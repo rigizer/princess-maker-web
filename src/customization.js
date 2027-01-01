@@ -19,6 +19,7 @@ const colors = [
   "#3d699a",
   "#fb86ba",
   "#fff0c2",
+  "#60465f",
 ];
 export const fields = {
   age: [20, 60, 24],
@@ -47,6 +48,7 @@ export const fields = {
     "#bf721c",
     "#55362c",
     "#8cc0ff",
+    "#b8274a",
   ],
   hair: colors,
   tip: [
@@ -223,6 +225,7 @@ export const styles = sketches.map((sketch) => {
     values: {
       ...before,
       tip: fields.tip[0],
+      mood: 0,
       ...model.values,
       lids: order("lids"),
       glint: order("glint"),
