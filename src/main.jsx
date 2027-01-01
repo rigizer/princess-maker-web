@@ -29,6 +29,8 @@ import {
   randomize,
   restore,
 } from "./customization";
+// Keep the resting hand above the controls at the default framing.
+const DEFAULT_ZOOM = 7.05;
 const Sky = React.memo(function Sky() {
   return (
     <div className="sky">
@@ -76,7 +78,7 @@ function App() {
   const t = { ...languages.en, ...languages[lang] };
   const [tab, select] = useState(0),
     [angle, setAngle] = useState(0),
-    [zoom, setZoom] = useState(6.95),
+    [zoom, setZoom] = useState(DEFAULT_ZOOM),
     [auto, spin] = useState(false);
   const [history, set] = useState(() => [restore(localStorage.princess)]),
     [index, go] = useState(0);
@@ -282,7 +284,7 @@ function App() {
             onClick={() => {
               edit(preset(p.styleId));
               rotate(0);
-              setZoom(6.95);
+              setZoom(DEFAULT_ZOOM);
             }}
           >
             <RotateCcw />

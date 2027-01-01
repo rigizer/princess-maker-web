@@ -64,6 +64,12 @@ section,
   stroke-width: 0.65;
   opacity: 0.56;
   filter: drop-shadow(0 0 5px #ffbf88);
+  /* Fade the ring behind the head so it does not touch the hair. */
+  mask-image: radial-gradient(
+    ellipse 27% 34% at 50% 14%,
+    transparent 62%,
+    #000
+  );
 }
 header,
 .actions,
