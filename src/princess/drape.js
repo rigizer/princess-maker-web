@@ -1,5 +1,6 @@
 import * as T from "three";
 import { createFollower } from "./follow";
+import { placeOf, turnOf } from "./world";
 
 const LIFT = 0.014;
 
@@ -71,7 +72,7 @@ export function createDrape({ meshes, nodes, resolve, chains, tip }) {
           bone.updateMatrix();
         }
         links[0].bone.updateWorldMatrix(false, true);
-        links[0].bone.getWorldPosition(laid[0]);
+        placeOf(links[0].bone, laid[0]);
         for (let i = 1; i < path.length; i++) {
           goal.copy(path[i]);
           for (const [name, shift] of shifts[i])
@@ -84,12 +85,12 @@ export function createDrape({ meshes, nodes, resolve, chains, tip }) {
         }
         let distance = 0;
         for (const { bone, posed } of links) {
-          bone.getWorldPosition(from);
+          placeOf(bone, from);
           tip(bone, at).sub(from);
           distance += at.length();
           along(laid, distance, goal).sub(from);
           turn.setFromUnitVectors(at.normalize(), goal.normalize());
-          bone.parent.getWorldQuaternion(parent);
+          turnOf(bone.parent, parent);
           bone.quaternion
             .premultiply(parent)
             .premultiply(turn)

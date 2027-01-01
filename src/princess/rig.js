@@ -11,6 +11,7 @@ import {
   turnLight,
 } from "./soft";
 import { createSprings, findChains } from "./springs";
+import { placeOf, turnOf } from "./world";
 
 const defaults = Object.fromEntries(
   Object.entries({
@@ -48,9 +49,9 @@ const TURN = T.MathUtils.degToRad(-17);
 // 사슬의 끝 뼈는 길이가 적혀 있지 않으므로 앞마디만큼 이어진다고 본다.
 function tip(bone, into) {
   const next = bone.children.find((child) => child.isBone);
-  if (next) return next.getWorldPosition(into);
-  const before = bone.parent.getWorldPosition(new T.Vector3());
-  bone.getWorldPosition(into);
+  if (next) return placeOf(next, into);
+  const before = placeOf(bone.parent, new T.Vector3());
+  placeOf(bone, into);
   return into.add(before.subVectors(into, before).clampLength(0, 0.13));
 }
 
@@ -126,9 +127,7 @@ export function createRig({ scene, config }) {
   // 뼈마다 부모 좌표로 옮기는 회전을 저장해 자세를 모델 축으로 지정한다.
   const nodes = new Map();
   for (const [name, node] of bones) {
-    const toParent = node.parent
-      .getWorldQuaternion(new T.Quaternion())
-      .invert();
+    const toParent = turnOf(node.parent, new T.Quaternion()).invert();
     nodes.set(name, {
       bone: node,
       toParent,
@@ -200,16 +199,14 @@ export function createRig({ scene, config }) {
   const springs = createSprings(chains, (name) => {
     const node = nodes.get(name);
     if (!node) return null;
-    const head = node.bone.getWorldPosition(new T.Vector3()),
+    const head = placeOf(node.bone, new T.Vector3()),
       tail = tip(node.bone, new T.Vector3());
     const direction = tail.clone().sub(head),
       length = direction.length() || 0.05;
     return {
       bone: node.bone,
       rest: node.posed,
-      toParent: node.bone.parent
-        .getWorldQuaternion(new T.Quaternion())
-        .invert(),
+      toParent: turnOf(node.bone.parent, new T.Quaternion()).invert(),
       direction: direction.normalize(),
       length,
       tail,
@@ -328,9 +325,17 @@ export function createRig({ scene, config }) {
     root.rotation.y = turn;
   }
 
+  // 슬라이더를 끄는 동안에는 설정이 프레임마다 바뀐다. 바뀐 설정에 딸린 것만 고친다.
+  const painted = {},
+    body = ["age", "height", "build", "bust", "waist", "hips", "arm", "pose"];
+  let applied = {};
   function apply(settings) {
-    for (const [name, key] of links)
-      if (settings[key]) look.paint(name, settings[key]);
+    for (const [name, key] of links) {
+      const colour = settings[key];
+      if (!colour || colour === painted[name]) continue;
+      look.paint(name, colour);
+      painted[name] = colour;
+    }
     const { age } = settings;
     setMorph("age_young", T.MathUtils.clamp((18 - age) / 5, 0, 1));
     setMorph("age_mature", T.MathUtils.clamp((age - 18) / 12, 0, 1));
@@ -353,7 +358,16 @@ export function createRig({ scene, config }) {
       [glints, settings.glint],
     ])
       names.forEach((name, i) => name && setMorph(name, +(i === choice)));
+    const mood = moods[fields.mood[settings.mood]] ?? {};
+    for (const name of faceMorphs) wanted[name] = mood[name] ?? 0;
 
+    // 얼굴이나 색만 바뀌었다면 뼈와 손, 머리카락의 자리는 그대로다.
+    if (body.some((key) => settings[key] !== applied[key])) settle(settings);
+    applied = settings;
+  }
+
+  // 나이와 체형, 자세에 맞춰 뼈를 놓고 구도를 잡을 높이를 잰다.
+  function settle(settings) {
     const name = poses[settings.pose] ?? poses[0];
     if (name !== stance) take(name);
     for (const { posed, bone } of nodes.values()) bone.quaternion.copy(posed);
@@ -376,24 +390,21 @@ export function createRig({ scene, config }) {
     if (planted) reach.place(weights);
     drape.settle(weights);
     springs.measure();
-    const size = (name) => bone(name).getWorldScale(a).x,
+    const size = (name) => a.setFromMatrixScale(bone(name).matrixWorld).x,
       headScale = size("head"),
       handScale = size("leftHand");
-    frame.chin = bone("head").getWorldPosition(a).y;
+    frame.chin = placeOf(bone("head"), a).y;
     frame.top = frame.chin + (bounds.max.y - joint) * headScale;
     frame.hands = Infinity;
     frame.half = 0;
     for (const { hand, lower } of arms) {
-      lower.bone.getWorldPosition(a);
+      placeOf(lower.bone, a);
       frame.half = Math.max(frame.half, Math.abs(a.x) + 0.06);
-      hand.bone.getWorldPosition(a);
+      placeOf(hand.bone, a);
       frame.hands = Math.min(frame.hands, a.y - 0.19 * handScale);
       frame.half = Math.max(frame.half, Math.abs(a.x) + 0.1);
     }
     root.rotation.y = turn;
-
-    const mood = moods[fields.mood[settings.mood]] ?? {};
-    for (const name of faceMorphs) wanted[name] = mood[name] ?? 0;
   }
 
   function face(dt, blink) {

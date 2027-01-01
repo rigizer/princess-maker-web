@@ -88,7 +88,11 @@ const Portrait = memo(function Portrait({ style }) {
   );
 });
 
-export function StyleGallery({ t, active, onSelect }) {
+export const StyleGallery = memo(function StyleGallery({
+  t,
+  active,
+  onSelect,
+}) {
   const current = styles.find((item) => item.id === active);
   return (
     <div className="gallery" role="group" aria-label={t.gallery}>
@@ -112,4 +116,4 @@ export function StyleGallery({ t, active, onSelect }) {
       </div>
     </div>
   );
-}
+});

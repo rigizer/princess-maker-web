@@ -1,5 +1,6 @@
 import * as T from "three";
 import { createFollower } from "./follow";
+import { placeOf, turnOf } from "./world";
 
 // 손이 치마나 가슴 앞에 머무는 자세에서, 체형과 나이, 팔 길이가 달라져도 손과 옷의
 // 간격을 지킨다. 손의 자리를 몸통 뼈에 매어 두고 어깨와 팔꿈치를 그에 맞춰 돌린다.
@@ -21,17 +22,17 @@ export function createReach({ meshes, nodes, resolve, arms }) {
     parent = new T.Quaternion(),
     swing = new T.Quaternion();
   function swingBy(node, rotation) {
-    node.parent.getWorldQuaternion(parent);
+    turnOf(node.parent, parent);
     node.quaternion.premultiply(parent).premultiply(rotation);
     node.quaternion.premultiply(parent.invert());
     node.updateMatrix();
     node.updateWorldMatrix(false, true);
   }
   function bend({ upper, lower, hand, sign }, target, flare) {
-    upper.bone.getWorldPosition(shoulder);
-    lower.bone.getWorldPosition(elbow);
-    hand.bone.getWorldPosition(wrist);
-    hand.bone.getWorldQuaternion(hold);
+    placeOf(upper.bone, shoulder);
+    placeOf(lower.bone, elbow);
+    placeOf(hand.bone, wrist);
+    turnOf(hand.bone, hold);
     const first = elbow.distanceTo(shoulder),
       second = wrist.distanceTo(elbow);
     axis.subVectors(target, shoulder);
@@ -59,11 +60,11 @@ export function createReach({ meshes, nodes, resolve, arms }) {
       side.copy(bent).normalize(),
     );
     swingBy(upper.bone, swing);
-    lower.bone.getWorldPosition(elbow);
-    hand.bone.getWorldPosition(wrist).sub(elbow).normalize();
+    placeOf(lower.bone, elbow);
+    placeOf(hand.bone, wrist).sub(elbow).normalize();
     swing.setFromUnitVectors(wrist, reached.sub(elbow).normalize());
     swingBy(lower.bone, swing);
-    lower.bone.getWorldQuaternion(parent);
+    turnOf(lower.bone, parent);
     hand.bone.quaternion.copy(parent.invert().multiply(hold));
     hand.bone.updateMatrix();
     hand.bone.updateWorldMatrix(false, true);
@@ -77,12 +78,10 @@ export function createReach({ meshes, nodes, resolve, arms }) {
         hips = resolve("hips") ?? chest;
       holds = chest
         ? arms.map((arm) => {
-            const spot = arm.hand.bone.getWorldPosition(new T.Vector3()),
+            const spot = placeOf(arm.hand.bone, new T.Vector3()),
               waist = resolve("spine") ?? chest,
               base =
-                spot.y > waist.bone.getWorldPosition(point).y + 0.05
-                  ? chest
-                  : hips;
+                spot.y > placeOf(waist.bone, point).y + 0.05 ? chest : hips;
             matrix.copy(base.bone.matrixWorld).invert().premultiply(base.world);
             return { arm, base, spot: spot.applyMatrix4(matrix) };
           })

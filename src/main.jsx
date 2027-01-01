@@ -1,4 +1,12 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   Dices,
@@ -35,7 +43,7 @@ import {
   randomize,
   restore,
 } from "./customization";
-const Sky = React.memo(function Sky() {
+const Sky = memo(function Sky() {
   return (
     <div className="sky">
       <svg viewBox="-300 -300 600 600">
@@ -80,11 +88,187 @@ function Readout({ turntable }) {
   useLayoutEffect(() => bindReadout(element.current, turntable), [turntable]);
   return <span className="angle" ref={element} />;
 }
+// 슬라이더를 끄는 동안 화면 전체를 다시 그리지 않도록 조작부를 나눠 둔다.
+// 처리 함수가 늘 최신 상태를 보면서도 같은 함수로 남아야 memo가 듣는다.
+function useHandler(handler) {
+  const latest = useRef(handler);
+  useLayoutEffect(() => {
+    latest.current = handler;
+  });
+  return useCallback((...values) => latest.current(...values), []);
+}
+const Header = memo(function Header({ t, lang, saved, onLang, onSave }) {
+  return (
+    <header>
+      <div className="brand">
+        <MoonStar />{" "}
+        <div>
+          Luna Atelier<small>PRINCESS MAKER</small>
+        </div>
+      </div>
+      <div className="actions">
+        <label>
+          <Globe />
+          {t.name}
+          <ChevronDown />
+          <select
+            aria-label={t.language}
+            value={lang}
+            onChange={(e) => onLang(e.target.value)}
+          >
+            {Object.entries(languages).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="primary" onClick={onSave}>
+          {saved ? <Check /> : <Bookmark />}
+          {saved ? t.saved : t.save}
+        </button>
+      </div>
+    </header>
+  );
+});
+const Dock = memo(function Dock({
+  t,
+  first,
+  last,
+  auto,
+  turntable,
+  onStep,
+  onTurn,
+  onSpin,
+  onZoom,
+}) {
+  return (
+    <div className="dock">
+      <div>
+        <button title={t.undo} disabled={first} onClick={() => onStep(-1)}>
+          <Undo2 />
+        </button>
+        <button title={t.redo} disabled={last} onClick={() => onStep(1)}>
+          <Redo2 />
+        </button>
+      </div>
+      <div>
+        <button onClick={() => onTurn(turntable.angle - 30)} aria-label="-30°">
+          <ChevronLeft />
+        </button>
+        <button className={auto ? "on" : ""} title={t.spin} onClick={onSpin}>
+          <Orbit />
+          <Readout turntable={turntable} />
+        </button>
+        <button onClick={() => onTurn(turntable.angle + 30)} aria-label="+30°">
+          <ChevronRight />
+        </button>
+      </div>
+      <div>
+        <button title={t.zoom + " −"} onClick={() => onZoom(1.5)}>
+          <Minus />
+        </button>
+        <button title={t.zoom + " +"} onClick={() => onZoom(-1.5)}>
+          <Plus />
+        </button>
+      </div>
+    </div>
+  );
+});
+const Tabs = memo(function Tabs({ t, tab, onOpen }) {
+  return (
+    <nav>
+      {tabs.map(([key, Symbol], i) => (
+        <button
+          key={key}
+          className={tab === i ? "active" : ""}
+          onClick={() => onOpen(i)}
+        >
+          <Symbol />
+          {t[key]}
+        </button>
+      ))}
+    </nav>
+  );
+});
+const Field = memo(function Field({
+  t,
+  styleId,
+  k,
+  v,
+  onGrab,
+  onSlide,
+  onPick,
+}) {
+  const a = range(styleId, k),
+    slider = typeof a[0] === "number";
+  return (
+    <div className="field">
+      <div>
+        {t[k]}
+        {slider && (
+          <output>
+            {v}
+            {["height", "bust", "waist", "hips", "arm"].includes(k)
+              ? " cm"
+              : ""}
+          </output>
+        )}
+      </div>
+      {slider ? (
+        <input
+          aria-label={t[k]}
+          type="range"
+          min={a[0]}
+          max={a[1]}
+          value={v}
+          style={{
+            "--percent": (100 * (v - a[0])) / (a[1] - a[0]) + "%",
+          }}
+          onPointerDown={onGrab}
+          onKeyDown={onGrab}
+          onChange={(e) => onSlide(k, +e.target.value)}
+        />
+      ) : (
+        <div className="palette" data-field={k}>
+          {a.map((color, i) => {
+            const choice = named(k) ? i : color;
+            return (
+              <button
+                key={color}
+                title={t[color] || color}
+                className={choice === v ? "selected" : ""}
+                style={{ background: color }}
+                onClick={() => onPick(k, choice)}
+              >
+                {t[color]}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+});
+const Footer = memo(function Footer({ t, onReset, onRandom }) {
+  return (
+    <footer>
+      <button onClick={onReset}>
+        <RotateCcw />
+        {t.reset}
+      </button>
+      <button onClick={onRandom}>
+        <Dices />
+        {t.random}
+      </button>
+    </footer>
+  );
+});
 function App() {
   const [lang, setLang] = useState(
     localStorage.lang in languages ? localStorage.lang : "ko",
   );
-  const t = { ...languages.en, ...languages[lang] };
+  const t = useMemo(() => ({ ...languages.en, ...languages[lang] }), [lang]);
   const [tab, select] = useState(0),
     [turntable] = useState(createTurntable),
     [zoom, setZoom] = useState(6.95),
@@ -111,15 +295,45 @@ function App() {
     go(list.length - 1);
   }
   // 탭을 누르면 고치는 부분이 잘 보이는 구도로 옮긴다.
-  function open(i) {
+  const open = useHandler((i) => {
     select(i);
     setShot(shots[i]);
     if (styles.find(({ id }) => id === p.styleId).age) setZoom(6.95);
-  }
-  function rotate(value) {
+  });
+  const rotate = useHandler((value) => {
     spin(false);
     turntable.turn(value);
-  }
+  });
+  const toggle = useHandler(() => {
+    turntable.spin(!auto);
+    spin(!auto);
+  });
+  const step = useHandler((by) => go(index + by));
+  const magnify = useHandler((by) =>
+    setZoom(Math.min(16, Math.max(3, zoom + by))),
+  );
+  const save = useHandler(() => {
+    localStorage.princess = JSON.stringify(p);
+    saveSnapshot(localStorage.princess);
+  });
+  const choose = useHandler((id) => edit(preset(id)));
+  const grab = useHandler(() => {
+    sliding.current = false;
+  });
+  const slide = useHandler((k, value) => edit(change(p, k, value), true));
+  const pick = useHandler((k, choice) => {
+    edit({ ...p, [k]: choice });
+    // 자세는 손이 보이는 구도에서, 표정은 얼굴 가까이에서 고른다.
+    if (k === "pose") setShot("near");
+    if (k === "mood") setShot("bust");
+  });
+  const reset = useHandler(() => {
+    edit(preset(p.styleId));
+    rotate(0);
+    setZoom(6.95);
+    setShot("near");
+  });
+  const random = useHandler(() => edit(randomize(ageable)));
   useEffect(() => {
     document.documentElement.lang = lang;
     localStorage.lang = lang;
@@ -127,42 +341,7 @@ function App() {
   return (
     <main>
       <Sky />
-      <header>
-        <div className="brand">
-          <MoonStar />{" "}
-          <div>
-            Luna Atelier<small>PRINCESS MAKER</small>
-          </div>
-        </div>
-        <div className="actions">
-          <label>
-            <Globe />
-            {t.name}
-            <ChevronDown />
-            <select
-              aria-label={t.language}
-              value={lang}
-              onChange={(e) => setLang(e.target.value)}
-            >
-              {Object.entries(languages).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            className="primary"
-            onClick={() => {
-              localStorage.princess = JSON.stringify(p);
-              saveSnapshot(localStorage.princess);
-            }}
-          >
-            {saved ? <Check /> : <Bookmark />}
-            {saved ? t.saved : t.save}
-          </button>
-        </div>
-      </header>
+      <Header t={t} lang={lang} saved={saved} onLang={setLang} onSave={save} />
       <section>
         <Stage
           settings={p}
@@ -173,82 +352,21 @@ function App() {
           loadingText={t.loading}
           onAgeable={setAgeable}
         />
-        <div className="dock">
-          <div>
-            <button
-              title={t.undo}
-              disabled={!index}
-              onClick={() => go(index - 1)}
-            >
-              <Undo2 />
-            </button>
-            <button
-              title={t.redo}
-              disabled={index === history.length - 1}
-              onClick={() => go(index + 1)}
-            >
-              <Redo2 />
-            </button>
-          </div>
-          <div>
-            <button
-              onClick={() => rotate(turntable.angle - 30)}
-              aria-label="-30°"
-            >
-              <ChevronLeft />
-            </button>
-            <button
-              className={auto ? "on" : ""}
-              title={t.spin}
-              onClick={() => {
-                turntable.spin(!auto);
-                spin(!auto);
-              }}
-            >
-              <Orbit />
-              <Readout turntable={turntable} />
-            </button>
-            <button
-              onClick={() => rotate(turntable.angle + 30)}
-              aria-label="+30°"
-            >
-              <ChevronRight />
-            </button>
-          </div>
-          <div>
-            <button
-              title={t.zoom + " −"}
-              onClick={() => setZoom(Math.min(16, zoom + 1.5))}
-            >
-              <Minus />
-            </button>
-            <button
-              title={t.zoom + " +"}
-              onClick={() => setZoom(Math.max(3, zoom - 1.5))}
-            >
-              <Plus />
-            </button>
-          </div>
-        </div>
-      </section>
-      <nav>
-        {tabs.map(([key, Symbol], i) => (
-          <button
-            key={key}
-            className={tab === i ? "active" : ""}
-            onClick={() => open(i)}
-          >
-            <Symbol />
-            {t[key]}
-          </button>
-        ))}
-      </nav>
-      <aside>
-        <StyleGallery
+        <Dock
           t={t}
-          active={p.styleId}
-          onSelect={(id) => edit(preset(id))}
+          first={!index}
+          last={index === history.length - 1}
+          auto={auto}
+          turntable={turntable}
+          onStep={step}
+          onTurn={rotate}
+          onSpin={toggle}
+          onZoom={magnify}
         />
+      </section>
+      <Tabs t={t} tab={tab} onOpen={open} />
+      <aside>
+        <StyleGallery t={t} active={p.styleId} onSelect={choose} />
         <h2>
           <Icon />
           {t[title]}
@@ -264,80 +382,21 @@ function App() {
               ["age", "tip", "lids", "glint", "pose"].includes(k)
             )
               return null;
-            const a = range(p.styleId, k),
-              v = p[k],
-              slider = typeof a[0] === "number";
             return (
-              <div className="field" key={k}>
-                <div>
-                  {t[k]}
-                  {slider && (
-                    <output>
-                      {v}
-                      {["height", "bust", "waist", "hips", "arm"].includes(k)
-                        ? " cm"
-                        : ""}
-                    </output>
-                  )}
-                </div>
-                {slider ? (
-                  <input
-                    aria-label={t[k]}
-                    type="range"
-                    min={a[0]}
-                    max={a[1]}
-                    value={v}
-                    style={{
-                      "--percent": (100 * (v - a[0])) / (a[1] - a[0]) + "%",
-                    }}
-                    onPointerDown={() => (sliding.current = false)}
-                    onKeyDown={() => (sliding.current = false)}
-                    onChange={(e) => edit(change(p, k, +e.target.value), true)}
-                  />
-                ) : (
-                  <div className="palette" data-field={k}>
-                    {a.map((color, i) => {
-                      const choice = named(k) ? i : color;
-                      return (
-                        <button
-                          key={color}
-                          title={t[color] || color}
-                          className={choice === v ? "selected" : ""}
-                          style={{ background: color }}
-                          onClick={() => {
-                            edit({ ...p, [k]: choice });
-                            // 자세는 손이 보이는 구도에서, 표정은 얼굴 가까이에서 고른다.
-                            if (k === "pose") setShot("near");
-                            if (k === "mood") setShot("bust");
-                          }}
-                        >
-                          {t[color]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <Field
+                key={k}
+                t={t}
+                styleId={p.styleId}
+                k={k}
+                v={p[k]}
+                onGrab={grab}
+                onSlide={slide}
+                onPick={pick}
+              />
             );
           })}
         </article>
-        <footer>
-          <button
-            onClick={() => {
-              edit(preset(p.styleId));
-              rotate(0);
-              setZoom(6.95);
-              setShot("near");
-            }}
-          >
-            <RotateCcw />
-            {t.reset}
-          </button>
-          <button onClick={() => edit(randomize(ageable))}>
-            <Dices />
-            {t.random}
-          </button>
-        </footer>
+        <Footer t={t} onReset={reset} onRandom={random} />
       </aside>
     </main>
   );

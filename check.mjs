@@ -111,6 +111,7 @@ try {
   await checkModel(browser, url, errors);
   await checkOptions(browser, url, errors);
   await checkJoinedHands(browser, url);
+  await checkSteps(browser, url, server);
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {
@@ -1098,4 +1099,64 @@ async function checkJoinedHands(browser, url) {
     assert(gap(after[2], before[2]) > 0.01, "팔꿈치가 길이 차이를 맡는다");
   }
   await page.close();
+}
+
+// 바뀐 설정만 고쳐도 처음부터 모두 적용한 것과 같은 모습이 된다.
+async function checkSteps(browser, url, server) {
+  const { preset } = await server.ssrLoadModule("/src/customization.js");
+  const first = preset(4),
+    steps = [
+      { age: 13, height: 156 },
+      { hair: "#1c192c", tip: "#8ccbf2", skin: "#b97252" },
+      { arm: 70 },
+      { face: 100, length: 0, mood: 1, lids: 1, glint: 2 },
+      { pose: 1 },
+      { age: 27, height: 183, waist: 82, bust: 102 },
+      { dress: "#14696e", eyes: "#e43569" },
+      { pose: 2, length: 100 },
+    ];
+  const last = Object.assign({}, first, ...steps);
+  const shots = [];
+  for (const plan of [
+    [
+      first,
+      ...steps.map((_, i) => ({
+        ...first,
+        ...Object.assign({}, ...steps.slice(0, i + 1)),
+      })),
+    ],
+    [last],
+  ]) {
+    const page = await browser.newPage({
+      viewport: { width: 400, height: 700 },
+      reducedMotion: "reduce",
+    });
+    await page.addInitScript(
+      (settings) => (localStorage.princess = JSON.stringify(settings)),
+      plan[0],
+    );
+    await page.goto(url + "?debug=1&quality=0");
+    await page.waitForFunction(() => window.atelier?.state.authored);
+    // 배경의 빛은 천천히 밝아지므로 캐릭터만 비교한다.
+    await page.addStyleTag({ content: ".glow { display: none }" });
+    for (const settings of plan) {
+      await page.evaluate((next) => window.atelier.setSettings(next), settings);
+      await page.waitForTimeout(150);
+    }
+    shots.push({
+      bones: await page.evaluate(() =>
+        [...window.atelier.state.rig.bones.values()].flatMap((bone) =>
+          Array.from(bone.matrixWorld.elements),
+        ),
+      ),
+      picture: await page.locator("canvas").screenshot(),
+    });
+    await page.close();
+  }
+  const [stepped, whole] = shots;
+  assert(stepped.bones.length > 1000);
+  stepped.bones.forEach((value, i) =>
+    assert(Math.abs(value - whole.bones[i]) < 1e-5, `${i} ${value}`),
+  );
+  assert(stepped.picture.equals(whole.picture));
 }
