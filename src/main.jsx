@@ -37,7 +37,6 @@ import {
   offered,
   range,
   shots,
-  find,
   label,
   tabs,
   preset,
@@ -274,9 +273,7 @@ function App() {
     [turntable] = useState(createTurntable),
     [zoom, setZoom] = useState(6.95),
     [shot, setShot] = useState("near"),
-    [auto, spin] = useState(false),
-    // 나이를 바꿀 수 없는 모델. 불러온 뒤에 확정된다.
-    [fixed, setFixed] = useState({});
+    [auto, spin] = useState(false);
   const [history, set] = useState(() => [restore(localStorage.princess)]),
     [index, go] = useState(0);
   const p = history[index],
@@ -285,10 +282,6 @@ function App() {
   const saved = JSON.stringify(p) === snapshot;
 
   const sliding = useRef(false);
-  const ageable = (id) => find(id).authored && !fixed[id];
-  const setAgeable = useHandler((id, yes) =>
-    setFixed((old) => (!!old[id] === !yes ? old : { ...old, [id]: !yes })),
-  );
   function edit(next, continuous = false) {
     if (continuous && sliding.current) {
       set((old) => [...old.slice(0, -1), next]);
@@ -303,7 +296,7 @@ function App() {
   const open = useHandler((i) => {
     select(i);
     setShot(shots[i]);
-    if (find(p.styleId).authored) setZoom(6.95);
+    setZoom(6.95);
   });
   const rotate = useHandler((value) => {
     spin(false);
@@ -338,7 +331,7 @@ function App() {
     setZoom(6.95);
     setShot("near");
   });
-  const random = useHandler(() => edit(randomize(ageable)));
+  const random = useHandler(() => edit(randomize()));
   useEffect(() => {
     document.documentElement.lang = lang;
     localStorage.lang = lang;
@@ -355,7 +348,6 @@ function App() {
           turntable={turntable}
           onTurn={rotate}
           t={t}
-          onAgeable={setAgeable}
         />
         <Dock
           t={t}
@@ -380,13 +372,6 @@ function App() {
         <article key={title}>
           {keys.split(" ").map((k) => {
             if (!offered(p, k)) return null;
-            // 모델 파일이 있어야 하는 항목은 불러온 모델이 지원할 때만 보여 준다.
-            if (
-              !ageable(p.styleId) &&
-              find(p.styleId).authored &&
-              ["age", "tip", "lids", "glint", "pose"].includes(k)
-            )
-              return null;
             return (
               <Field
                 key={k}

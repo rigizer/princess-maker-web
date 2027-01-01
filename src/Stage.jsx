@@ -1,28 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createViewer } from "./viewer";
 
-export function Stage({
-  settings,
-  zoom,
-  shot,
-  turntable,
-  onTurn,
-  t,
-  onAgeable,
-}) {
+export function Stage({ settings, zoom, shot, turntable, onTurn, t }) {
   const canvas = useRef(),
     viewer = useRef(),
     drag = useRef();
   const [loading, setLoading] = useState(false);
   useLayoutEffect(() => {
-    viewer.current = createViewer(
-      canvas.current,
-      turntable,
-      setLoading,
-      onAgeable,
-    );
+    viewer.current = createViewer(canvas.current, turntable, setLoading);
     return () => viewer.current.dispose();
-  }, [turntable, onAgeable]);
+  }, [turntable]);
   useLayoutEffect(() => viewer.current.setSettings(settings), [settings]);
   useLayoutEffect(() => viewer.current.setCamera(shot, zoom), [shot, zoom]);
   useEffect(() => {

@@ -493,7 +493,6 @@ export function createRig({ scene, config }, style) {
 
   return {
     object: root,
-    authored: true,
     // 화면에 오르고 내릴 때 부른다.
     show() {
       shown = true;
@@ -504,7 +503,6 @@ export function createRig({ scene, config }, style) {
       colours = keepColours();
     },
     textures: () => look.textures(),
-    ageable,
     apply,
     // 조작부 위쪽 공간에 near는 치마까지, bust는 얼굴과 가슴 위쪽을, full은 왕관부터
     // 구두까지를 담는다. 어느 구도에서든 끝까지 확대하면 얼굴이, 끝까지 축소하면

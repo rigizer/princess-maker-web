@@ -1,6 +1,4 @@
 import * as T from "three";
-import { createPrincess } from "./model";
-import { disposeModel } from "./merge";
 import { createQuality } from "./quality";
 import { createMeter } from "./meter";
 import { find, preset, styles } from "./customization";
@@ -11,27 +9,8 @@ const WARM = 2,
 const AGAIN = 1500; // 읽지 못한 파일을 스스로 다시 읽기까지의 시간(ms)
 const query = new URLSearchParams(location.search);
 
-// 코드로 만드는 캐릭터. 좌표계의 y축이 아래를 향하고 머리 위치가 고정된다.
-function sculpt(settings) {
-  const object = createPrincess(settings);
-  object.scale.y = -settings.height / 166;
-  return {
-    object,
-    frame(zoom, w, h, insets, view) {
-      // Fit the elbows at the default framing, then let close-ups crop the arms.
-      view.top = 0.57;
-      view.span = zoom * Math.max(1, (5.38 * h) / (6.95 * w));
-    },
-    update(dt, angle) {
-      object.rotation.y = T.MathUtils.degToRad(angle);
-      return false;
-    },
-    dispose: () => disposeModel(object),
-  };
-}
-
 // React 바깥에서 장면과 렌더 루프를 관리한다. 움직임이 없으면 루프가 멈춘다.
-export function createViewer(canvas, turntable, onLoading, onAgeable) {
+export function createViewer(canvas, turntable, onLoading) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -41,16 +20,6 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   const camera = new T.OrthographicCamera(-3, 3, 3, -3, 0.1, 80),
     scene = new T.Scene();
   camera.position.z = 20;
-  scene.add(new T.HemisphereLight(0xfff2f3, 0xffcee6, 1.96));
-  for (const [x, y, z, color, power] of [
-    [-3, 4, 7, 0xfff5ef, 1.67],
-    [4, 4, -3, 0xffa0ce, 3.1],
-    [-3, 2, -3, 0xb7abff, 3.5],
-  ]) {
-    const light = new T.DirectionalLight(color, power);
-    light.position.set(x, y, z);
-    scene.add(light);
-  }
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const meter = query.has("fps") ? createMeter(canvas.parentElement) : null;
   const view = { top: 0, span: 1 }, // 지금 비추는 범위
@@ -97,15 +66,15 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   }
 
   function show(next) {
-    const previous = actor;
+    if (actor) {
+      scene.remove(actor.object);
+      actor.hide();
+    }
     actor = next;
-    shown = next ? settings.styleId : null;
-    if (previous) scene.remove(previous.object);
-    previous?.hide?.();
-    next?.show?.();
-    if (next) scene.add(next.object);
-    next?.setOutline?.(quality.current.outline);
-    return previous;
+    shown = settings.styleId;
+    next.show();
+    scene.add(next.object);
+    next.setOutline(quality.current.outline);
   }
 
   // 모델을 읽고 그릴 준비를 마친다. 그동안 화면에는 보던 캐릭터가 남는다.
@@ -125,7 +94,6 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
         const ready = renderer.compileAsync(scene, camera);
         scene.remove(rig.object);
         await ready;
-        onAgeable(id, rig.ageable);
         retried.delete(id);
       }
       // 보던 캐릭터의 움직임이 멎지 않게 텍스처를 나눠 올린다.
@@ -175,7 +143,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     if (prefetching || saveData || effectiveType !== "4g") return;
     prefetching = true;
     const idle = window.requestIdleCallback ?? ((run) => setTimeout(run, 500));
-    const rest = styles.filter(({ id, authored }) => authored && id !== shown);
+    const rest = styles.filter(({ id }) => id !== shown);
     const next = () =>
       idle(async () => {
         const style = rest.shift();
@@ -195,13 +163,6 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   function rebuild() {
     edited = false;
     const style = find(settings.styleId);
-    if (!style.authored) {
-      onLoading(false);
-      // 새 모델을 그린 뒤 이전 모델을 버려야 컴파일한 셰이더가 재사용된다.
-      const previous = show(sculpt(settings));
-      if (previous?.authored) tidy();
-      return previous;
-    }
     if (failed.has(style.id)) return void onLoading("failed");
     const rig = rigs.get(style.id);
     if (!warm.has(rig)) {
@@ -214,15 +175,10 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     if (actor === rig) return;
     rigs.delete(style.id);
     rigs.set(style.id, rig);
-    retire(show(rig));
+    show(rig);
     tidy();
     prepare();
   }
-  // 모델 파일로 만든 캐릭터는 tidy가 정리한다.
-  function retire(previous) {
-    if (!previous?.authored) previous?.dispose();
-  }
-
   function fit() {
     const ratio = sharp ? quality.levels[0].ratio : quality.current.ratio;
     renderer.setPixelRatio(ratio);
@@ -231,16 +187,14 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   }
 
   // 발밑의 빛과 등 뒤의 은은한 빛을 모델의 위치와 크기에 맞춘다.
-  function light(on) {
+  function light() {
     if (!glow) return;
     const scale = height / view.span / 100,
-      next = on
-        ? `translate(${(width / 2).toFixed(1)}px,${((view.top * height) / view.span).toFixed(1)}px) scale(${scale.toFixed(4)})`
-        : "";
+      next = `translate(${(width / 2).toFixed(1)}px,${((view.top * height) / view.span).toFixed(1)}px) scale(${scale.toFixed(4)})`;
     if (next === lit) return;
     lit = next;
-    glow.style.opacity = on ? 1 : 0;
-    if (on) glow.style.transform = next;
+    glow.style.opacity = 1;
+    glow.style.transform = next;
   }
 
   // 지금 보이는 범위에서 새 구도로 부드럽게 옮긴다.
@@ -261,8 +215,8 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
       const t = glide * glide * (3 - 2 * glide);
       view.top = T.MathUtils.lerp(from.top, goal.top, t);
       view.span = T.MathUtils.lerp(from.span, goal.span, t);
-      actor.setPixelSize?.(view.span / height / renderer.getPixelRatio());
-      light(!!actor.authored);
+      actor.setPixelSize(view.span / height / renderer.getPixelRatio());
+      light();
       camera.top = view.top;
       camera.bottom = view.top - view.span;
       camera.left = (-view.span * width) / height / 2;
@@ -280,19 +234,17 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     last = now;
     // 오래 멈췄다 돌아와도 회전이 건너뛰지 않게 한다.
     const dt = Math.min(interval / 1000, 0.25);
-    let previous = null;
     const swapped = edited;
-    if (edited) previous = rebuild();
+    if (edited) rebuild();
     turntable.advance(dt);
     const moving = actor?.update(dt, turntable.angle, reducedMotion.matches);
-    if (previous || !actor) glide = 1;
+    if (!actor) glide = 1;
     else if (glide < 1) glide = Math.min(1, glide + dt / 0.5);
     draw();
-    if (previous) retire(previous);
     if (interval && !swapped) {
       if (quality.sample(interval)) {
         resized = true;
-        actor?.setOutline?.(quality.current.outline);
+        actor?.setOutline(quality.current.outline);
       }
       meter?.frame(
         interval,
@@ -391,22 +343,22 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
       removeEventListener("online", online);
       canvas.removeEventListener("webglcontextrestored", wake);
       meter?.dispose();
-      retire(show(null));
       for (const rig of rigs.values()) rig.dispose();
       renderer.dispose();
       if (window.atelier === viewer) delete window.atelier;
     },
+    draw,
     get state() {
       return {
         awake: request !== 0 || opening.size > 0,
-        authored: !!actor?.authored && shown === settings.styleId,
+        ready: !!actor && shown === settings.styleId,
         ratio: renderer.getPixelRatio(),
         level: quality.level,
         memory: { ...renderer.info.memory },
         programs: renderer.info.programs.length,
         calls: renderer.info.render.calls,
         frames: renderer.info.render.frame,
-        rig: (actor?.authored ? actor : [...rigs.values()].at(-1))?.inspect(),
+        rig: actor?.inspect(),
         camera,
       };
     },
