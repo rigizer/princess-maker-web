@@ -35,6 +35,7 @@ export const fields = {
   face: [0, 100, 50],
   eyes: [
     "#e43569",
+    "#c63659",
     "#9f62e4",
     "#427adb",
     "#20a3a5",
@@ -46,6 +47,7 @@ export const fields = {
   length: [0, 100, 66],
   dress: [
     "#9b194e",
+    "#201725",
     "#251836",
     "#852b30",
     "#6941a3",
@@ -72,8 +74,8 @@ export const styles = [
     name: "gothic",
     values: {
       hair: "#362039",
-      dress: "#9b194e",
-      eyes: "#e43569",
+      dress: "#201725",
+      eyes: "#c63659",
       skin: "#ffdfce",
     },
   },

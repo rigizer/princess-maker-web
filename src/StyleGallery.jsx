@@ -1,13 +1,15 @@
 import { memo } from "react";
 import { styles } from "./customization";
+import { gothicColors } from "./gothicCloth";
 
 // Draw each portrait from the same palette used by the 3D character.
 const Portrait = memo(function Portrait({ style }) {
   const { hair, skin, dress, eyes } = style.values;
   const { name } = style;
+  const accent = name === "gothic" ? gothicColors(dress).lace : dress;
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="24" fill={dress} />
+      <circle cx="24" cy="24" r="24" fill={accent} />
       <circle cx="24" cy="24" r="24" fill="#ffefd2" opacity=".28" />
       <path
         fill={hair}
@@ -76,13 +78,12 @@ const Portrait = memo(function Portrait({ style }) {
       {name === "sailor" && (
         <path fill="#fff" d="M10 10Q24 -1 38 10L36 14Q24 10 12 14" />
       )}
-      {name === "gothic" &&
-        [11, 37].map((x) => (
-          <g key={x}>
-            <circle cx={x} cy="16" r="4" fill={dress} />
-            <circle cx={x} cy="16" r="1.4" fill="#ffdc94" />
-          </g>
-        ))}
+      {name === "gothic" && (
+        <>
+          <circle cx="11" cy="16" r="4" fill={accent} />
+          <circle cx="11" cy="16" r="1.4" fill="#ffdc94" />
+        </>
+      )}
       <path d="M24 38L27 41L24 44L21 41Z" fill="#ffdb8f" />
     </svg>
   );
