@@ -6,12 +6,12 @@
 
 ## 1. 방향을 바꾼 이유
 
-| 비교할 화면 | 현재 보이는 문제 | 바꿀 방향 |
+| 비교할 화면(1.1.0) | 보이던 문제 | 바꿀 방향 |
 | --- | --- | --- |
-| [PC 기본 화면](docs/images/desktop.png) | 머리의 흰 광택 띠와 꽃, 보석이 비슷한 세기로 빛나 얼굴에 시선이 모이지 않는다. | 눈의 반사광을 가장 선명하게 두고 머리와 옷은 큰 명암으로 묶는다. |
-| [모바일 편집 화면](docs/images/mobile.png) | 조작부가 손과 허리에 가깝고, 작은 장식이 촘촘한 점으로 보인다. | 손목과 조작부 사이를 띄우고, 축소하면 장식이 색면으로 합쳐 보이게 한다. |
-| [정면·30°·90°·180° 전신](docs/images/rotation.png) | 옆에서 팔과 몸통이 겹치고, 뒤에서는 머리 끝이 톱니처럼 반복된다. | 팔과 허리 사이에 빈 공간을 만들고, 머리와 치마를 길이가 다른 큰 덩어리로 나눈다. |
-| [여섯 스타일 비교](docs/images/styles.png) | 머리색과 장식은 다르지만 얼굴형, 어깨, 허리와 손 위치가 비슷하다. | 색을 지워도 얼굴, 옷의 외곽선, 자세로 구분되게 한다. |
+| [PC 기본 화면](https://github.com/rigizer/princess-maker-web/blob/4459d224c76e447da4548bb65c552cf807a0cc2b766068a6d6ca733cd18b4d86/docs/images/desktop.png) | 머리의 흰 광택 띠와 꽃, 보석이 비슷한 세기로 빛나 얼굴에 시선이 모이지 않는다. | 눈의 반사광을 가장 선명하게 두고 머리와 옷은 큰 명암으로 묶는다. |
+| [모바일 편집 화면](https://github.com/rigizer/princess-maker-web/blob/4459d224c76e447da4548bb65c552cf807a0cc2b766068a6d6ca733cd18b4d86/docs/images/mobile.png) | 조작부가 손과 허리에 가깝고, 작은 장식이 촘촘한 점으로 보인다. | 손목과 조작부 사이를 띄우고, 축소하면 장식이 색면으로 합쳐 보이게 한다. |
+| [정면·30°·90°·180° 전신](https://github.com/rigizer/princess-maker-web/blob/4459d224c76e447da4548bb65c552cf807a0cc2b766068a6d6ca733cd18b4d86/docs/images/rotation.png) | 옆에서 팔과 몸통이 겹치고, 뒤에서는 머리 끝이 톱니처럼 반복된다. | 팔과 허리 사이에 빈 공간을 만들고, 머리와 치마를 길이가 다른 큰 덩어리로 나눈다. |
+| [여섯 스타일 비교](https://github.com/rigizer/princess-maker-web/blob/4459d224c76e447da4548bb65c552cf807a0cc2b766068a6d6ca733cd18b4d86/docs/images/styles.png) | 머리색과 장식은 다르지만 얼굴형, 어깨, 허리와 손 위치가 비슷하다. | 색을 지워도 얼굴, 옷의 외곽선, 자세로 구분되게 한다. |
 
 ## 2. 모델 제작 기준
 
