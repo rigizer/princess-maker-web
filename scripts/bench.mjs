@@ -62,6 +62,20 @@ try {
       count.triangles += n / 3;
       return drawArrays.call(this, mode, first, 0);
     };
+    // 슬라이더를 한 번 움직인 프레임의 시간. 입력을 처리하고 그 결과를 그리기까지다.
+    window.edits = [];
+    let started = 0,
+      spent = 0;
+    addEventListener("input", () => (started = performance.now()), true);
+    addEventListener("input", () => (spent += performance.now() - started));
+    const schedule = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) =>
+      schedule((now) => {
+        const before = performance.now();
+        draw(now);
+        if (spent) window.edits.push(spent + performance.now() - before);
+        spent = 0;
+      });
   });
   if (options["stand-in"] || options.model) {
     const { routeStandIn } = await import("./stand-in.mjs");
@@ -119,6 +133,7 @@ try {
       await spin.click();
       await cdp.send("Emulation.setCPUThrottlingRate", { rate });
       const edits = 12;
+      await page.evaluate(() => (window.edits.length = 0));
       const edit = await measure(async () => {
         for (let i = 0; i < edits; i++) {
           await slider.press(i % 2 ? "ArrowLeft" : "ArrowRight");
@@ -126,6 +141,8 @@ try {
         }
       });
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      const times = await page.evaluate(() => window.edits);
+      times.sort((a, b) => a - b);
       rows.push({
         style: id,
         cpu: rate + "x",
@@ -135,7 +152,9 @@ try {
         draws: run.draws / run.frames,
         triangles: Math.round(run.triangles / run.frames),
         "alloc KB/frame": +(bytes / heapRun.frames / 1024).toFixed(1),
+        // 80ms 동안 이어지는 평소 프레임까지 더한 값
         "JS ms/edit": +((edit.script / edits) * 1000).toFixed(1),
+        "edit frame ms": +times[times.length >> 1].toFixed(1),
       });
       console.error("style", id, rate + "x");
     }
