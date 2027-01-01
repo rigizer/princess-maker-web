@@ -1,0 +1,180 @@
+{
+ "_note": "Metres, Blender axes (Z up, face -Y). Edit, then rerun build_hair.py. To refit to the final head change 'volume' (hair envelope: centre cy,cz and radii a,b,h), 'fringe.end_z' (just above the eyes), 'side' and 'ear'.",
+ "volume": {
+  "cy": 0.012,
+  "cz": 1.505,
+  "a": 0.107,
+  "b": 0.1095,
+  "h": 0.114
+ },
+ "head_pivot": [
+  0,
+  0.01,
+  1.365
+ ],
+ "fringe": {
+  "half_deg": 72,
+  "end_z": 1.4935,
+  "side_drop": 0.034,
+  "start_deg": 9
+ },
+ "side": {
+  "tip_z": 1.215,
+  "short_tip_z": 1.3,
+  "long_tip_z": 1.12,
+  "inner_curve": {
+   "_note": "Sideways shift of the front lock by height (+ = outwards). Covers the ear above, opens for the earring below.",
+   "z": [
+    1.24,
+    1.33,
+    1.385,
+    1.408,
+    1.43,
+    1.465,
+    1.51,
+    1.58
+   ],
+   "x": [
+    0,
+    0.0035,
+    0.006,
+    0.0035,
+    -0.0046,
+    -0.005,
+    -0.0035,
+    0
+   ]
+  }
+ },
+ "back": {
+  "tip_z": 1.03,
+  "short_tip_z": 1.24,
+  "long_tip_z": 0.925,
+  "half_width": 0.131,
+  "y": 0.12,
+  "depth": 0.062
+ },
+ "wave": {
+  "amp": 0.0145,
+  "length": 0.205
+ },
+ "bow": {
+  "pos": [
+   0,
+   0.1195,
+   1.545
+  ],
+  "scale": 1.0,
+  "texture": "../outfit/tex/gown_main.png",
+  "texture_px": 2048,
+  "rects": {
+   "_note": "The outfit's own bow patches in gown_main (outfit/pattern.py), pixels from the top left.",
+   "loop": [
+    1412,
+    0,
+    2040,
+    460
+   ],
+   "tail": [
+    1412,
+    472,
+    1740,
+    1010
+   ],
+   "knot": [
+    1752,
+    472,
+    2040,
+    700
+   ]
+  }
+ },
+ "tiara": {
+  "forward": 0.058,
+  "lift": 0.0045,
+  "scale": 1.0
+ },
+ "ear": {
+  "_note": "Centre of the ear lobe.",
+  "lobe": [
+   0.0905,
+   0.015,
+   1.4165
+  ],
+  "hang": 0.01
+ },
+ "base_colour_default": "#fff0c2",
+ "seed": 7,
+ "age": {
+  "_note": "Displacements in metres at full weight; set from the final face's age morphs. fringe_dz moves the fringe edge, cheek_dx moves the side locks outwards (centre cheek_z), lobe moves the earrings (x outwards).",
+  "young": {
+   "fringe_dz": -0.001,
+   "cheek_dx": 0.0015,
+   "cheek_z": 1.42,
+   "chin_dz": 0.0,
+   "lobe": [
+    0.0008,
+    0,
+    -0.0006
+   ]
+  },
+  "mature": {
+   "fringe_dz": 0.001,
+   "cheek_dx": -0.0025,
+   "cheek_z": 1.42,
+   "chin_dz": 0.0,
+   "lobe": [
+    -0.0007,
+    0,
+    -0.0001
+   ]
+  }
+ },
+ "outfit_clearance": {
+  "_note": "Outfit's rearmost surface (y) by height (z) incl. a small margin; long hair is shifted outside it.",
+  "z": [
+   0.9,
+   0.94,
+   0.98,
+   1.02,
+   1.06,
+   1.12,
+   1.2,
+   1.28
+  ],
+  "y": [
+   0.146,
+   0.142,
+   0.132,
+   0.119,
+   0.108,
+   0.096,
+   0.088,
+   0.08
+  ],
+  "side_drop": 0.062
+ },
+ "jaw": {
+  "_note": "Same meaning as age; matches the faces' jaw_min / jaw_max morphs.",
+  "jaw_min": {
+   "fringe_dz": 0,
+   "cheek_dx": -0.0008,
+   "cheek_z": 1.4,
+   "lobe": [
+    -0.0014,
+    0,
+    0
+   ]
+  },
+  "jaw_max": {
+   "fringe_dz": 0,
+   "cheek_dx": 0.0016,
+   "cheek_z": 1.4,
+   "lobe": [
+    0.0014,
+    0,
+    0
+   ]
+  }
+ }
+}

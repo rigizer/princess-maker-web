@@ -1,5 +1,4 @@
 import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // A parameterised fabric panel. Its edge curves can be reused for piping and lace.
 export function fabricSurface(add, color, point, columns = 64, rows = 12) {
@@ -16,28 +15,6 @@ export function fabricSurface(add, color, point, columns = 64, rows = 12) {
 
 export function sample(count, point) {
   return Array.from({ length: count + 1 }, (_, i) => point(i / count));
-}
-
-// Keep the movable head separate. Combine fixed dress ornaments by material so
-// strands of beads and lace do not each cost a separate draw call.
-export function batchCostume(root) {
-  const groups = new Map();
-  for (const mesh of root.children) {
-    if (!mesh.geometry.index) continue;
-    if (!groups.has(mesh.material)) groups.set(mesh.material, []);
-    groups.get(mesh.material).push(mesh);
-  }
-  for (const [material, meshes] of groups) {
-    if (meshes.length < 4) continue;
-    const geometries = meshes.map((mesh) => {
-      mesh.updateMatrix();
-      return mesh.geometry.clone().applyMatrix4(mesh.matrix);
-    });
-    const merged = mergeGeometries(geometries);
-    if (!merged) continue;
-    root.remove(...meshes);
-    root.add(new T.Mesh(merged, material));
-  }
 }
 
 export function ornaments(p, tools) {
