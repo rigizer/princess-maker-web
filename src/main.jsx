@@ -24,7 +24,10 @@ import "./style.css";
 import { StyleGallery } from "./StyleGallery";
 import {
   languages,
-  fields,
+  change,
+  offered,
+  range,
+  styles,
   tabs,
   preset,
   randomize,
@@ -83,7 +86,9 @@ function App() {
   const [tab, select] = useState(0),
     [turntable] = useState(createTurntable),
     [zoom, setZoom] = useState(6.95),
-    [auto, spin] = useState(false);
+    [auto, spin] = useState(false),
+    // 나이 변형이 있는 프린세스 모델을 쓸 수 있는지. 불러온 뒤에 확정된다.
+    [ageable, setAgeable] = useState(true);
   const [history, set] = useState(() => [restore(localStorage.princess)]),
     [index, go] = useState(0);
   const p = history[index],
@@ -156,6 +161,7 @@ function App() {
           turntable={turntable}
           onTurn={rotate}
           loadingText={t.loading}
+          onAgeable={setAgeable}
         />
         <div className="dock">
           <div>
@@ -240,14 +246,22 @@ function App() {
         </h2>
         <article key={title}>
           {keys.split(" ").map((k) => {
-            const a = fields[k],
+            if (!offered(p, k)) return null;
+            // 프린세스의 나이는 모델이 지원할 때만 보여 준다.
+            if (
+              k === "age" &&
+              !ageable &&
+              styles.find(({ id }) => id === p.styleId).age
+            )
+              return null;
+            const a = range(p.styleId, k),
               v = p[k],
-              range = typeof a[0] === "number";
+              slider = typeof a[0] === "number";
             return (
               <div className="field" key={k}>
                 <div>
                   {t[k]}
-                  {range && (
+                  {slider && (
                     <output>
                       {v}
                       {["height", "bust", "waist", "hips", "arm"].includes(k)
@@ -256,7 +270,7 @@ function App() {
                     </output>
                   )}
                 </div>
-                {range ? (
+                {slider ? (
                   <input
                     aria-label={t[k]}
                     type="range"
@@ -268,7 +282,7 @@ function App() {
                     }}
                     onPointerDown={() => (sliding.current = false)}
                     onKeyDown={() => (sliding.current = false)}
-                    onChange={(e) => edit({ ...p, [k]: +e.target.value }, true)}
+                    onChange={(e) => edit(change(p, k, +e.target.value), true)}
                   />
                 ) : (
                   <div className="palette" data-field={k}>
@@ -303,7 +317,7 @@ function App() {
             <RotateCcw />
             {t.reset}
           </button>
-          <button onClick={() => edit(randomize())}>
+          <button onClick={() => edit(randomize(ageable))}>
             <Dices />
             {t.random}
           </button>

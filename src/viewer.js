@@ -3,9 +3,22 @@ import { createPrincess } from "./model";
 import { disposeModel } from "./merge";
 import { createQuality } from "./quality";
 import { createMeter } from "./meter";
+import { fields, isMinor } from "./customization";
 
 const PRINCESS = 4;
 const query = new URLSearchParams(location.search);
+
+// 코드로 만든 모델의 나이는 20세부터다. 그보다 어린 프린세스를 모델 파일 없이
+// 보여 줄 때는 가슴과 엉덩이를 가장 곧은 값으로 둔다.
+function adapt(settings) {
+  if (settings.age >= fields.age[0]) return settings;
+  const next = { ...settings, age: fields.age[0] };
+  if (isMinor(settings)) {
+    next.bust = fields.bust[0];
+    next.hips = fields.hips[0];
+  }
+  return next;
+}
 
 // 코드로 만드는 캐릭터. 좌표계의 y축이 아래를 향하고 머리 위치가 고정된다.
 function sculpt(settings) {
@@ -27,7 +40,7 @@ function sculpt(settings) {
 }
 
 // React 바깥에서 장면과 렌더 루프를 관리한다. 움직임이 없으면 루프가 멈춘다.
-export function createViewer(canvas, turntable, onLoading) {
+export function createViewer(canvas, turntable, onLoading, onAgeable) {
   const renderer = new T.WebGLRenderer({
     canvas,
     alpha: true,
@@ -102,11 +115,15 @@ export function createViewer(canvas, turntable, onLoading) {
         scene.remove(loaded.object);
         await ready;
         if (closed) loaded.dispose();
-        else rig = loaded;
+        else {
+          rig = loaded;
+          onAgeable(rig.ageable);
+        }
       })
       .catch((error) => {
         console.warn("프린세스 모델 대신 기본 모델을 표시합니다.", error);
         missing = true;
+        if (!closed) onAgeable(false);
       })
       .finally(() => {
         opening = null;
@@ -134,7 +151,7 @@ export function createViewer(canvas, turntable, onLoading) {
       return;
     }
     // 새 모델을 그린 뒤 이전 모델을 버려야 컴파일한 셰이더가 재사용된다.
-    return show(sculpt(settings));
+    return show(sculpt(adapt(settings)));
   }
   function retire(previous) {
     if (previous && previous === rig) rig.release();
