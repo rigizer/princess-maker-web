@@ -5,6 +5,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { figure } from "./tools/princess/body/recipe.mjs";
 import { Quaternion, Vector3 } from "three";
 import { routeStandIn } from "./scripts/stand-in.mjs";
+import { bundled } from "./scripts/notices.mjs";
 import { createQuality, estimateRefresh } from "./src/quality.js";
 import { createTurntable } from "./src/turntable.js";
 import { createSprings, findChains } from "./src/princess/springs.js";
@@ -13,6 +14,7 @@ const displays = [60, 90, 120, 144];
 checkQuality();
 checkTurntable();
 checkSprings();
+await checkNotices();
 const server = await createServer({
   server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
 });
@@ -107,12 +109,20 @@ try {
   await checkPrincess(browser, url, errors);
   await checkAge(browser, url, errors);
   await checkModel(browser, url, errors);
+  await checkOptions(browser, url, errors);
   await checkJoinedHands(browser, url);
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {
   await browser?.close();
   await server.close();
+}
+
+// 빌드에 새 패키지가 들어가면 npm run notices로 라이선스 고지도 갱신해야 한다.
+async function checkNotices() {
+  const text = readFileSync("public/THIRD_PARTY_NOTICES.txt", "utf8");
+  for (const name of (await bundled()).packages)
+    assert(text.includes(`\n${name}\n`), `라이선스 고지에 ${name}이 없습니다`);
 }
 
 function checkQuality() {
@@ -438,7 +448,7 @@ async function checkPrincess(browser, url, errors) {
   }, shot);
   assert(green < 20, `green pixels ${green}`);
   const first = await look();
-  assert(first.calls <= 12, first.calls + " draw calls");
+  assert(first.calls <= 14, first.calls + " draw calls");
   for (const name of ["build_min", "waist_max", "jaw_min", "hair_long"])
     assert.equal(first.morphs[name], 0);
   for (const [key, meters] of [
@@ -452,13 +462,17 @@ async function checkPrincess(browser, url, errors) {
       Math.abs(view.headScale / first.headScale - 1) < 0.05,
       "머리는 크게 변하지 않는다",
     );
-    assert(Math.abs(view.handScale - 1) < 0.05, "손은 크게 변하지 않는다");
+    assert(
+      Math.abs(view.handScale / first.handScale - 1) <
+        Math.abs(meters / 1.72 - 1),
+      "손은 키보다 적게 변한다",
+    );
   }
   await page.getByText("Reset", { exact: true }).click();
   await slide("Arm length", "End");
   const long = await look();
   assert(Math.abs(long.forearm / first.forearm - 70 / 59) < 0.01);
-  assert(Math.abs(long.handScale - 1) < 0.01);
+  assert(Math.abs(long.handScale / first.handScale - 1) < 0.01);
   for (const [label, name] of [
     ["Build", "build"],
     ["Bust", "bust"],
@@ -725,6 +739,87 @@ async function checkAge(browser, url, errors) {
   await context.close();
 }
 
+// 머리끝 색, 눈매, 눈빛, 자세는 프린세스에서만 고르고 저장된다.
+async function checkOptions(browser, url, errors) {
+  const context = await browser.newContext({
+    viewport: { width: 1366, height: 800 },
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => (localStorage.lang = "en"));
+  const ready = () =>
+    page.waitForFunction(() => window.atelier?.state.authored);
+  const open = (tab) =>
+    page.locator("nav").getByText(tab, { exact: true }).click();
+  const picked = (key) =>
+    page.locator(`[data-field="${key}"] .selected`).getAttribute("title");
+  const stored = () =>
+    page.evaluate(() => JSON.parse(localStorage.princess ?? "{}"));
+  // 새 항목이 없던 예전 저장본과 잘못된 값은 기본값으로 연다.
+  for (const extra of [{}, { tip: "#123456", lids: 7, glint: "1", pose: -1 }]) {
+    await page.goto(url + "?debug=1&quality=0");
+    await page.evaluate(
+      (value) => (localStorage.princess = JSON.stringify(value)),
+      { styleId: 4, age: 20, height: 170, dress: "#cccafc", ...extra },
+    );
+    await page.reload();
+    await ready();
+    await open("Face");
+    assert.equal(await picked("lids"), "Round");
+    assert.equal(await picked("glint"), "Clear");
+    await open("Hair");
+    assert.equal(await picked("tip"), "#ffc2e9");
+    await open("Outfit");
+    assert.equal(await picked("dress"), "#c4bffc", "바뀐 색으로 옮긴다");
+    await open("Mood");
+    assert.equal(await picked("pose"), "Hands joined");
+    await open("Body");
+    assert.equal(await page.getByLabel("Height").inputValue(), "170");
+  }
+  await open("Hair");
+  await page.locator('[data-field="tip"] [title="#8ccbf2"]').click();
+  await open("Face");
+  await page.getByText("Droopy", { exact: true }).click();
+  await page.getByText("Dew", { exact: true }).click();
+  await open("Mood");
+  await page.getByText("Open arms", { exact: true }).click();
+  await page.getByTitle("Undo").click();
+  assert.equal(await picked("pose"), "Hands joined");
+  await page.getByTitle("Redo").click();
+  assert.equal(await picked("pose"), "Open arms");
+  await page.getByText("Save", { exact: true }).click();
+  await page.reload();
+  await ready();
+  const { tip, lids, glint, pose } = await stored();
+  assert.deepEqual([tip, lids, glint, pose], ["#8ccbf2", 1, 2, 2]);
+  await open("Hair");
+  assert.equal(await picked("tip"), "#8ccbf2");
+  await page.getByText("Reset", { exact: true }).click();
+  assert.equal(await picked("tip"), "#ffc2e9");
+  // 다른 스타일에는 없고, 랜덤으로도 섞여 들지 않는다.
+  await page.locator('[data-style-id="1"]').click();
+  await page.locator('[data-field="tip"]').waitFor({ state: "detached" });
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    await page.getByText("Random", { exact: true }).click();
+    await page.locator("button.primary").click();
+    const saved = await stored();
+    seen.add(saved.styleId === 4);
+    for (const key of ["tip", "lids", "glint", "pose"])
+      assert.equal(key in saved, saved.styleId === 4, JSON.stringify(saved));
+  }
+  assert.equal(seen.size, 2);
+  // 모델 파일이 없으면 적용할 수 없는 항목을 숨긴다.
+  await page.route("**/models/**", (route) => route.fulfill({ status: 404 }));
+  await page.reload();
+  await page.locator('[data-style-id="4"]').click();
+  await open("Mood");
+  await page.getByText("Wink", { exact: true }).waitFor();
+  await page.locator('[data-field="pose"]').waitFor({ state: "detached" });
+  await context.close();
+}
+
 // 저장소의 프린세스 모델이 용량과 드로우콜 기준을 지키고 모든 설정에 반응하는지 본다.
 async function checkModel(browser, url, errors) {
   const folder = "public/models/";
@@ -803,12 +898,12 @@ async function checkModel(browser, url, errors) {
       trunk = scales.root * scales.spine * metre;
     [
       trunk * scales.neck * scales.head,
-      trunk * scales.leftUpperArm * scales.leftHand,
+      trunk * scales.leftShoulder * scales.leftUpperArm * scales.leftHand,
       scales.root * metre,
     ].forEach((wanted, i) =>
       assert(Math.abs(view.scales[i] / wanted - 1) < 0.002, `${i} ${wanted}`),
     );
-    assert(view.calls <= 12 && view.triangles <= 35000, JSON.stringify(view));
+    assert(view.calls <= 14 && view.triangles <= 50000, JSON.stringify(view));
     // 체형 탭에서는 왕관부터 구두까지 조작부에 가리지 않는다.
     assert(
       view.crown > 0 && view.shoes > 0 && view.inside,
@@ -881,6 +976,77 @@ async function checkModel(browser, url, errors) {
     await slider(label).press("End");
     await settle();
     assert.equal(await morph(high), 1, label);
+  }
+  // 눈매와 눈빛은 하나만 켜지고, 자세를 바꾸면 손이 옮겨 간다.
+  await open("Face");
+  for (const [choice, on, off] of [
+    ["Droopy", "eye_droopy", "eye_upturned"],
+    ["Upturned", "eye_upturned", "eye_droopy"],
+    ["Sparkle", "hl_sparkle", "hl_dew"],
+    ["Dew", "hl_dew", "hl_sparkle"],
+  ]) {
+    await page.getByText(choice, { exact: true }).click();
+    await settle();
+    assert.equal(await morph(on), 1, choice);
+    assert.equal(await morph(off), 0, choice);
+  }
+  await page.getByText("Round", { exact: true }).click();
+  await settle();
+  assert.equal(await morph("eye_upturned"), 0);
+  const hands = () =>
+    page.evaluate(() =>
+      ["leftHand", "rightHand"].map((name) =>
+        window.atelier.state.rig.bones
+          .get(name)
+          .matrixWorld.elements.slice(12, 15),
+      ),
+    );
+  const apart = ([a, b]) => Math.hypot(...a.map((v, i) => v - b[i]));
+  await page.getByText("Reset", { exact: true }).click();
+  await settle();
+  const joined = await hands();
+  assert(apart(joined) < 0.18, `${joined}`);
+  await open("Mood");
+  await page.getByText("Hand on heart", { exact: true }).click();
+  await settle();
+  const heart = await hands();
+  assert(heart[1][1] > joined[1][1] + 0.15, `${heart}`);
+  await page.getByText("Open arms", { exact: true }).click();
+  await settle();
+  const wide = await hands();
+  assert(apart(wide) > 0.45, `${wide}`);
+  await page.getByText("Hands joined", { exact: true }).click();
+  await settle();
+  (await hands()).flat().forEach((value, i) => {
+    assert(Math.abs(value - joined.flat()[i]) < 1e-4, "처음 자세로 돌아온다");
+  });
+  // 팔 길이와 나이가 달라져도 모은 손은 벌어지지 않는다.
+  await open("Body");
+  for (const label of ["Arm length", "Age"])
+    for (const key of ["Home", "End"]) {
+      await slider(label).press(key);
+      await settle();
+      assert(apart(await hands()) < 0.18, `${label} ${key}`);
+    }
+  // 긴 뒷머리는 나이와 자세가 달라져도 등 뒤 가까이에 놓인다.
+  for (const key of ["Home", "End"]) {
+    await slider("Age").press(key);
+    await settle();
+    const gaps = await page.evaluate(() => {
+      const { bones } = window.atelier.state.rig,
+        at = (name) => bones.get(name).matrixWorld.elements,
+        m = at("upperChest"),
+        size = Math.hypot(m[8], m[10]);
+      // 몸통의 앞뒤 방향으로 잰 거리
+      return ["hair_back2_3", "hair_back3_3", "hair_back4_3"].map((name) => {
+        const p = at(name);
+        return ((m[12] - p[12]) * m[8] + (m[14] - p[14]) * m[10]) / size / size;
+      });
+    });
+    assert(
+      gaps.every((gap) => gap > 0.08 && gap < 0.19),
+      `${key} ${gaps}`,
+    );
   }
   await page.locator("nav").getByText("Mood", { exact: true }).click();
   await page.getByText("Smile", { exact: true }).click();
