@@ -1,5 +1,5 @@
 import * as T from "three";
-import { fields, styles } from "../customization";
+import { atAge, fields, isMinor, styles } from "../customization";
 import { lookFor, outlineMaterial, toonMaterial, turnLight } from "./toon";
 import { createSprings, findChains } from "./springs";
 
@@ -25,6 +25,8 @@ const expressions = {
   closes: ["joy"],
 };
 const sides = { left: 1, right: -1 };
+// 나이별 등신. 모델 파일은 18세 비율로 만든다.
+const heads = { 13: 5.8, 18: 6.35, 30: 6.8 };
 const OUTLINE = 1.15; // CSS 픽셀
 
 // 기본값에서 0, 슬라이더 양 끝에서 -1과 1이 된다.
@@ -100,8 +102,20 @@ export function createRig({ scene, config }) {
       morphs.get(morph).push([mesh.morphTargetInfluences, index]);
     }
   }
+  // "A__B" 모프는 A와 B가 겹칠 때의 모양을 바로잡으며 두 값의 곱을 쓴다.
+  const weights = {},
+    fixes = [...morphs.keys()]
+      .filter((name) => name.includes("__"))
+      .map((name) => [name, ...name.split("__")]);
+  function correct() {
+    for (let i = 0; i < fixes.length; i++) {
+      const [name, first, second] = fixes[i];
+      setMorph(name, (weights[first] ?? 0) * (weights[second] ?? 0));
+    }
+  }
   for (const { mesh, edge } of paints) if (edge) mesh.parent.add(edge);
   function setMorph(name, value) {
+    weights[name] = value;
     const targets = morphs.get(name);
     if (!targets) return;
     for (let i = 0; i < targets.length; i++)
@@ -132,12 +146,15 @@ export function createRig({ scene, config }) {
     q.multiply(node.toParent.clone().invert());
     node.posed.premultiply(q);
   }
-  // 모델 축을 기준으로 부모에 더해지는 회전. 각도 3개(도)나 쿼터니언 4개로 적는다.
-  const pose = config.pose ?? config.poses?.[config.recommendedPose];
+  // pose는 모델 축을 기준으로 부모에 더해지는 회전으로, 각도 3개(도)나 쿼터니언
+  // 4개로 적는다. poses는 뼈의 부모 좌표 쿼터니언을 그대로 적는다.
+  const ready = config.pose ? null : config.poses?.[config.recommendedPose],
+    pose = config.pose ?? ready;
   for (const [name, turn] of Object.entries(pose ?? {})) {
     const node = resolve(name);
     if (!node) continue;
-    if (turn.length === 4) rotate(node, new T.Quaternion(...turn));
+    if (ready) node.posed.set(...turn);
+    else if (turn.length === 4) rotate(node, new T.Quaternion(...turn));
     else {
       euler.set(...turn.map(T.MathUtils.degToRad), "YXZ");
       rotate(node, new T.Quaternion().setFromEuler(euler));
@@ -342,8 +359,7 @@ export function createRig({ scene, config }) {
     actual = { ...wanted },
     moods = { ...expressions, ...config.expressions };
   const faceMorphs = Object.keys(actual);
-  let lids = 0,
-    fresh = true,
+  let fresh = true,
     still = false,
     clock = 0,
     lastTurn = 0,
@@ -381,8 +397,29 @@ export function createRig({ scene, config }) {
     }
   }
 
+  // 모델 파일이 변형 없이 서는 키와 파일 안의 높이. 둘의 비만큼 전체를 키운다.
+  const figure = config.figure ?? {},
+    base = figure.crown ?? config.height ?? 1.72,
+    natural = figure.figurePerCm ? base / figure.figurePerCm / 100 : base,
+    headGrowth = figure.headHeightExponent ?? 0.3;
+  const ageable = morphs.has("age_young") && morphs.has("age_mature"),
+    column = (key) =>
+      figure.table &&
+      Object.fromEntries(
+        Object.entries(figure.table).map(([age, row]) => [age, row[key]]),
+      ),
+    ratio = column("heads") ?? heads,
+    limbs = column("arm") ?? { 18: 1 },
+    { heights } = styles.find((style) => style.id === 4);
+
   function apply(settings) {
     paint(settings);
+    const { age } = settings;
+    setMorph("age_young", T.MathUtils.clamp((18 - age) / 5, 0, 1));
+    setMorph("age_mature", T.MathUtils.clamp((age - 18) / 12, 0, 1));
+    // 18세 미만에서는 가슴과 엉덩이 설정을 적용하지 않는다.
+    if (isMinor(settings))
+      settings = { ...settings, bust: defaults.bust, hips: defaults.hips };
     for (const key of ["build", "bust", "waist", "hips"]) {
       const value = signed(key, settings[key]);
       setMorph(key + "_min", Math.max(0, -value));
@@ -394,18 +431,23 @@ export function createRig({ scene, config }) {
     const length = signed("length", settings.length);
     setMorph("hair_short", Math.max(0, -length));
     setMorph("hair_long", Math.max(0, length));
-    lids =
-      ((settings.age - defaults.age) / (fields.age[1] - defaults.age)) * 0.16;
 
-    // 머리는 키의 30%만 따라 커진다. 나머지는 몸이 맡아 전체 키를 정확히 맞춘다.
-    const base = config.height ?? 1.72,
-      height = settings.height / 100,
-      headScale = (height / base) ** 0.3;
+    // 추천 키에서는 나이에 맞는 등신이 되고, 키를 바꾸면 머리는 그보다 적게 따라간다.
+    // 나머지는 몸이 맡아 전체 키를 정확히 맞춘다.
+    const height = settings.height / 100,
+      suggested = ageable ? atAge(heights, age) / 100 : natural,
+      handScale = (natural / base) * (height / natural) ** headGrowth,
+      headScale =
+        (suggested / base) *
+        (height / suggested) ** headGrowth *
+        (ageable ? ratio[18] / atAge(ratio, age) : 1);
     const body = (height - (base - rest.head) * headScale) / rest.head;
     scene.scale.setScalar(body);
     bone("head").scale.setScalar(headScale / body);
-    const gain = config.scale?.armGain ?? 1,
-      reach = 1 + (settings.arm / defaults.arm - 1) * gain;
+    const gain = figure.armGain ?? 1,
+      reach =
+        (1 + (settings.arm / defaults.arm - 1) * gain) *
+        (ageable ? atAge(limbs, age) : 1);
     const spread = joined
       ? 0
       : T.MathUtils.degToRad(
@@ -422,7 +464,7 @@ export function createRig({ scene, config }) {
         .premultiply(q.setFromAxisAngle(a, sign * spread));
       lengthen(upper, lower, reach);
       lengthen(lower, hand, reach);
-      hand.bone.scale.setScalar(headScale / body);
+      hand.bone.scale.setScalar(handScale / body);
     }
     root.traverse((node) => {
       if (node !== root) node.updateMatrix();
@@ -450,13 +492,13 @@ export function createRig({ scene, config }) {
       lower.bone.getWorldPosition(a);
       frame.half = Math.max(frame.half, Math.abs(a.x) + 0.06);
       hand.bone.getWorldPosition(a);
-      frame.hands = Math.min(frame.hands, a.y - 0.19 * headScale);
+      frame.hands = Math.min(frame.hands, a.y - 0.19 * handScale);
       frame.half = Math.max(frame.half, Math.abs(a.x) + 0.1);
     }
     root.rotation.y = turn;
 
-    const weights = moods[fields.mood[settings.mood]] ?? {};
-    for (const name of faceMorphs) wanted[name] = weights[name] ?? 0;
+    const mood = moods[fields.mood[settings.mood]] ?? {};
+    for (const name of faceMorphs) wanted[name] = mood[name] ?? 0;
   }
 
   function face(dt, blink) {
@@ -479,10 +521,10 @@ export function createRig({ scene, config }) {
     // 윙크로 감은 눈은 깜빡임보다 항상 더 감겨 있으므로 다시 뜨지 않는다.
     setMorph("blink_L", eyelid(actual.blink_L, blink) * open);
     setMorph("blink_R", eyelid(actual.blink_R, blink) * open);
+    correct();
     return changing;
   }
-  const eyelid = (expression, blink) =>
-    Math.max(expression, blink, lids + (1 - lids) * Math.max(0, expression));
+  const eyelid = (expression, blink) => Math.max(expression, blink);
 
   function blinking() {
     const t = clock - blinkAt;
@@ -511,6 +553,7 @@ export function createRig({ scene, config }) {
 
   return {
     object: root,
+    ageable,
     apply,
     // 기본 확대에서 왕관부터 손끝까지를 조작부 위쪽 공간에 맞춘다.
     frame(zoom, w, h, insets, view) {
