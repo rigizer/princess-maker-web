@@ -51,5 +51,7 @@
   "joined": "Hands joined",
   "heart": "Hand on heart",
   "open": "Open arms",
-  "loading": "Loading character"
+  "loading": "Loading character",
+  "failed": "Couldn't load the character",
+  "retry": "Try again"
 }

@@ -275,7 +275,7 @@ function App() {
     [zoom, setZoom] = useState(6.95),
     [shot, setShot] = useState("near"),
     [auto, spin] = useState(false),
-    // 나이를 바꿀 수 없는 모델이거나 파일을 읽지 못한 스타일. 불러온 뒤에 확정된다.
+    // 나이를 바꿀 수 없는 모델. 불러온 뒤에 확정된다.
     [fixed, setFixed] = useState({});
   const [history, set] = useState(() => [restore(localStorage.princess)]),
     [index, go] = useState(0);
@@ -354,7 +354,7 @@ function App() {
           shot={shot}
           turntable={turntable}
           onTurn={rotate}
-          loadingText={t.loading}
+          t={t}
           onAgeable={setAgeable}
         />
         <Dock

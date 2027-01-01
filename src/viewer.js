@@ -3,24 +3,13 @@ import { createPrincess } from "./model";
 import { disposeModel } from "./merge";
 import { createQuality } from "./quality";
 import { createMeter } from "./meter";
-import { fields, find, isMinor, preset, styles } from "./customization";
+import { find, preset, styles } from "./customization";
 
 // 그래픽 메모리와 일반 메모리에 남겨 둘 캐릭터 수
 const WARM = 2,
   KEPT = 3;
+const AGAIN = 1500; // 읽지 못한 파일을 스스로 다시 읽기까지의 시간(ms)
 const query = new URLSearchParams(location.search);
-
-// 코드로 만든 모델의 나이는 20세부터다. 그보다 어린 캐릭터를 모델 파일 없이
-// 보여 줄 때는 가슴과 엉덩이를 가장 곧은 값으로 둔다.
-function adapt(settings) {
-  if (settings.age >= fields.age[0]) return settings;
-  const next = { ...settings, age: fields.age[0] };
-  if (isMinor(settings)) {
-    next.bust = fields.bust[0];
-    next.hips = fields.hips[0];
-  }
-  return next;
-}
 
 // 코드로 만드는 캐릭터. 좌표계의 y축이 아래를 향하고 머리 위치가 고정된다.
 function sculpt(settings) {
@@ -94,7 +83,8 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   const rigs = new Map(), // 읽은 모델. 마지막에 본 것이 뒤에 온다.
     warm = new Set(), // 그래픽 메모리에 올라가 있는 모델
     opening = new Set(),
-    missing = new Set();
+    failed = new Set(), // 읽지 못한 스타일. 보던 캐릭터를 그대로 둔다.
+    retried = new Set(); // 스스로 한 번 더 시도한 스타일
 
   function wake() {
     if (request || closed || document.hidden) return;
@@ -136,6 +126,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
         scene.remove(rig.object);
         await ready;
         onAgeable(id, rig.ageable);
+        retried.delete(id);
       }
       // 보던 캐릭터의 움직임이 멎지 않게 텍스처를 나눠 올린다.
       if (actor)
@@ -147,17 +138,20 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
       warm.add(rig);
     } catch (error) {
       if (closed) return;
-      console.warn("모델 대신 기본 캐릭터를 표시합니다.", style.name, error);
+      console.warn("캐릭터를 불러오지 못했습니다.", style.name, error);
       rigs.get(id)?.dispose();
       rigs.delete(id);
-      missing.add(id);
-      onAgeable(id, false);
+      // 연결이 끊겨 있으면 돌아왔을 때, 아니면 잠시 뒤에 한 번만 스스로 다시 읽는다.
+      if (navigator.onLine && !retried.has(id)) {
+        retried.add(id);
+        await new Promise((done) => setTimeout(done, AGAIN));
+        if (closed) return;
+      } else failed.add(id);
     } finally {
       opening.delete(id);
     }
     // 기다리는 동안 다른 스타일로 옮겼다면 지금 화면을 그대로 둔다.
     if (settings.styleId === id) {
-      onLoading(false);
       edited = true;
       wake();
     } else tidy();
@@ -201,13 +195,14 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   function rebuild() {
     edited = false;
     const style = find(settings.styleId);
-    if (!style.authored || missing.has(style.id)) {
+    if (!style.authored) {
       onLoading(false);
       // 새 모델을 그린 뒤 이전 모델을 버려야 컴파일한 셰이더가 재사용된다.
-      const previous = show(sculpt(adapt(settings)));
+      const previous = show(sculpt(settings));
       if (previous?.authored) tidy();
       return previous;
     }
+    if (failed.has(style.id)) return void onLoading("failed");
     const rig = rigs.get(style.id);
     if (!warm.has(rig)) {
       onLoading(actor ? "next" : "first");
@@ -322,6 +317,18 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     }
   }
 
+  function retry() {
+    failed.delete(settings.styleId);
+    edited = true;
+    wake();
+  }
+  function online() {
+    const { styleId } = settings;
+    if (!failed.has(styleId) || retried.has(styleId)) return;
+    retried.add(styleId);
+    retry();
+  }
+
   function measure() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
@@ -355,9 +362,13 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   const unsubscribe = turntable.subscribe(wake);
   document.addEventListener("visibilitychange", visibility);
   reducedMotion.addEventListener("change", wake);
+  addEventListener("online", online);
   canvas.addEventListener("webglcontextrestored", wake);
   const viewer = {
+    retry,
     setSettings(next) {
+      // 다시 고른 스타일은 새로 읽어 본다.
+      if (next.styleId !== settings?.styleId) failed.delete(next.styleId);
       settings = next;
       edited = true;
       wake();
@@ -377,6 +388,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
       unsubscribe();
       document.removeEventListener("visibilitychange", visibility);
       reducedMotion.removeEventListener("change", wake);
+      removeEventListener("online", online);
       canvas.removeEventListener("webglcontextrestored", wake);
       meter?.dispose();
       retire(show(null));

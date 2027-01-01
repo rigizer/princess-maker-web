@@ -7,7 +7,7 @@ export function Stage({
   shot,
   turntable,
   onTurn,
-  loadingText,
+  t,
   onAgeable,
 }) {
   const canvas = useRef(),
@@ -41,7 +41,7 @@ export function Stage({
       </div>
       <canvas
         ref={canvas}
-        aria-busy={!!loading}
+        aria-busy={!!loading && loading !== "failed"}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = [e.clientX, turntable.angle];
@@ -53,9 +53,15 @@ export function Stage({
         }}
       />
       {loading && (
-        <div className={"loading " + loading} role="status">
+        <div
+          className={"loading " + loading}
+          role={loading === "failed" ? "alert" : "status"}
+        >
           <i>✦</i>
-          {loadingText}
+          {loading === "failed" ? t.failed : t.loading}
+          {loading === "failed" && (
+            <button onClick={() => viewer.current.retry()}>{t.retry}</button>
+          )}
         </div>
       )}
     </>

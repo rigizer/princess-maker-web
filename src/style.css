@@ -698,7 +698,7 @@ h2 {
   animation: twinkle 1.4s ease-in-out infinite alternate;
 }
 /* 보던 캐릭터가 남아 있을 때는 얼굴을 가리지 않는다. 금방 끝나면 나타나지 않는다. */
-.loading.next {
+.loading:is(.next, .failed) {
   inset: auto auto 72px 50%;
   display: flex;
   align-items: center;
@@ -710,7 +710,19 @@ h2 {
   translate: -50%;
   animation: appear 0.2s 0.3s both;
 }
-.loading.next i {
+.loading.failed {
+  padding: 5px 6px 5px 14px;
+  pointer-events: auto;
+}
+.loading.failed button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+.loading.failed i {
+  animation: none;
+}
+.loading:is(.next, .failed) i {
   font-size: 16px;
 }
 @keyframes appear {

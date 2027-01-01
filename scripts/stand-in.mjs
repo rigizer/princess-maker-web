@@ -327,6 +327,7 @@ export function borrow(folder, names) {
         ...config,
         model: config.model ?? "princess.glb",
         recommendedPose: "chest",
+        materials: { skin_face: { shade: "#b0a0ff" } },
         defaults: { ...config.defaults, age: 20, height: 166, bust: 90 },
         app: {
           colours: {

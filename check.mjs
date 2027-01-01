@@ -743,14 +743,6 @@ async function checkAge(browser, url, errors) {
     assert.equal(await value("Height"), later);
   }
 
-  // 모델 파일이 없으면 나이를 숨기고 어린 나이의 체형도 강조하지 않는다.
-  await page.unroute("**/models/princess.json");
-  await page.route("**/models/**", (route) => route.fulfill({ status: 404 }));
-  await page.reload();
-  await page.locator('[data-style-id="4"]').click();
-  await slider("Age").waitFor({ state: "detached" });
-  await page.locator('[data-style-id="1"]').click();
-  assert.deepEqual(await limits(), ["20", "60"]);
   await context.close();
 }
 
@@ -825,13 +817,6 @@ async function checkOptions(browser, url, errors) {
       assert.equal(key in saved, saved.styleId === 4, JSON.stringify(saved));
   }
   assert.equal(seen.size, 2);
-  // 모델 파일이 없으면 적용할 수 없는 항목을 숨긴다.
-  await page.route("**/models/**", (route) => route.fulfill({ status: 404 }));
-  await page.reload();
-  await page.locator('[data-style-id="4"]').click();
-  await open("Mood");
-  await page.getByText("Wink", { exact: true }).waitFor();
-  await page.locator('[data-field="pose"]').waitFor({ state: "detached" });
   await context.close();
 }
 
@@ -1325,18 +1310,58 @@ async function checkStyles(browser, errors) {
     }
     await ready();
 
-    // 한 스타일의 파일만 깨졌을 때는 그 스타일만 대신할 캐릭터를 쓴다.
-    await page.route("**/models/sailor.json", (route) =>
-      route.fulfill({ status: 200, body: "<!doctype html>" }),
-    );
+    // 파일을 읽지 못하면 보던 캐릭터가 남고, 한 번 더 읽어 본 뒤 다시 시도할 수 있게 한다.
+    let broken = true,
+      asked = 0;
+    await page.route("**/models/sailor.json", (route) => {
+      asked++;
+      return broken
+        ? route.fulfill({ status: 200, body: "<!doctype html>" })
+        : route.fallback();
+    });
     await restore({ styleId: 4, age: 18, height: 172 });
+    asked = 0;
     await portrait(2).click();
-    await open("Mood");
-    await page.locator('[data-field="pose"]').waitFor({ state: "detached" });
-    assert(!(await page.evaluate(() => window.atelier.state.authored)));
+    const retry = page.getByText("Try again", { exact: true });
+    await retry.waitFor();
+    assert.equal(asked, 2);
+    const kept = await page.evaluate(() => {
+      const { authored, calls } = window.atelier.state;
+      return { authored, calls };
+    });
+    assert(!kept.authored && kept.calls > 5);
+    await open("Body");
+    await page.getByLabel("Age", { exact: true }).press("End");
+    await retry.click();
+    await page.waitForFunction(
+      () => !document.querySelector(".loading.failed"),
+    );
+    await retry.waitFor();
+    assert.equal(asked, 3);
+    // 다른 스타일로 옮기면 알림이 사라진다.
     await portrait(3).click();
     await ready();
-    assert.equal(await picked("pose"), "idol one");
+    assert.equal(await retry.count(), 0);
+    await portrait(2).click();
+    await retry.waitFor();
+    broken = false;
+    await retry.click();
+    await ready();
+    assert.equal(await page.getByLabel("Age", { exact: true }).count(), 1);
+    // 연결이 끊긴 채 처음 열면 안내만 보이고, 연결되면 한 번 스스로 다시 읽는다.
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "onLine", { get: () => window.linked }),
+    );
+    broken = true;
+    await page.evaluate(() => (localStorage.princess = '{"styleId":2}'));
+    await page.reload();
+    await retry.waitFor();
+    broken = false;
+    await page.evaluate(() => {
+      window.linked = true;
+      dispatchEvent(new Event("online"));
+    });
+    await ready();
   } finally {
     await context.close();
     await server.close();
