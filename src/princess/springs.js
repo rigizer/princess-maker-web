@@ -1,0 +1,149 @@
+import * as T from "three";
+
+// 뼈 끝의 처짐을 감쇠 진동의 해로 계산한다. 30fps와 120fps에서 같은 모양으로
+// 흔들리고, 모델 공간에서 풀기 때문에 회전 버튼으로 각도가 튀어도 터지지 않는다.
+const groups = {
+  hair: { frequency: 1.5, damping: 0.32, limit: 14, inward: 3, breeze: 0.05 },
+  skirt: { frequency: 1.15, damping: 0.42, limit: 9, inward: 2, breeze: 0.03 },
+};
+const MAX_TURN = 7; // rad/s. 빠른 드래그에서 머리가 뒤집히지 않는 한도
+
+export function findChains(bones, config) {
+  const given = config?.chains ?? config;
+  const pattern = /^(hair|skirt)_/;
+  if (Array.isArray(given))
+    return given.map((chain) => ({
+      ...chain,
+      group: chain.group ?? chain.kind ?? pattern.exec(chain.bones[0])?.[1],
+    }));
+  const chains = [];
+  for (const [name, bone] of bones) {
+    const group = pattern.exec(name)?.[1];
+    if (!group || pattern.exec(bone.parent?.name)?.[1] === group) continue;
+    const names = [];
+    for (
+      let next = bone;
+      next;
+      next = next.children.find((child) => child.isBone)
+    )
+      names.push(next.name);
+    chains.push({ group, bones: names });
+  }
+  return chains;
+}
+
+// joint: { bone, rest, toParent, direction, length, tail } (모델 공간의 기본 자세)
+export function createSprings(chains, describe) {
+  const joints = [],
+    settings = [];
+  for (const chain of chains) {
+    const base = groups[chain.group];
+    if (!base) continue;
+    const group = { ...base, ...chain };
+    chain.bones.forEach((name, depth) => {
+      const joint = describe(name);
+      if (!joint) return;
+      const outward = new T.Vector3(joint.tail.x, 0, joint.tail.z);
+      if (outward.lengthSq() < 1e-6) outward.set(0, 0, -1);
+      joints.push({ ...joint, outward: outward.normalize() });
+      settings.push({
+        // 끝으로 갈수록 늦게 따라와 물결처럼 이어진다.
+        omega: 2 * Math.PI * group.frequency * 0.9 ** depth,
+        damping: group.damping,
+        limit: joint.length * Math.tan((group.limit * Math.PI) / 180),
+        inward: joint.length * Math.tan((group.inward * Math.PI) / 180),
+        breeze: group.breeze,
+        phase: joints.length * 1.7,
+      });
+    });
+  }
+  const offset = new Float32Array(joints.length * 3),
+    speed = new Float32Array(joints.length * 3);
+  const axis = new T.Vector3(),
+    bend = new T.Vector3(),
+    turn = new T.Quaternion();
+  let angular = 0;
+
+  function pose(i) {
+    const { bone, rest, toParent, direction, length } = joints[i];
+    bend.fromArray(offset, i * 3);
+    const size = bend.length();
+    if (size < 1e-6) {
+      bone.quaternion.copy(rest);
+      return;
+    }
+    axis.crossVectors(direction, bend).normalize().applyQuaternion(toParent);
+    bone.quaternion
+      .copy(rest)
+      .premultiply(turn.setFromAxisAngle(axis, Math.atan(size / length)));
+  }
+
+  return {
+    count: joints.length,
+    reset() {
+      offset.fill(0);
+      speed.fill(0);
+      angular = 0;
+      for (let i = 0; i < joints.length; i++) pose(i);
+    },
+    // turned: 지난 프레임 이후 모델이 돈 각도(rad). 움직임이 남으면 true.
+    step(dt, turned, time, breezy) {
+      const wanted = Math.max(-MAX_TURN, Math.min(MAX_TURN, turned / dt));
+      const before = angular;
+      angular += (wanted - angular) * (1 - Math.exp(-dt * 30));
+      if (Math.abs(angular) < 1e-4) angular = 0;
+      const jolt = angular - before,
+        brake = Math.exp(-dt * 13);
+      let moving = angular !== 0;
+      for (let i = 0; i < joints.length; i++) {
+        const { tail, outward, direction, length } = joints[i];
+        const s = settings[i],
+          k = s.omega * s.omega,
+          rate = s.damping * s.omega,
+          wave = s.omega * Math.sqrt(1 - s.damping * s.damping);
+        const decay = Math.exp(-rate * dt),
+          cos = Math.cos(wave * dt),
+          sin = Math.sin(wave * dt) / wave;
+        const gust = breezy
+          ? s.breeze * length * k * Math.sin(time * 1.1 + s.phase)
+          : 0;
+        const at = i * 3;
+        // 각속도가 바뀌면 끝이 접선 반대로 밀리고, 도는 동안에는 바깥으로 뜬다.
+        speed[at] -= jolt * tail.z * 0.6;
+        speed[at + 2] += jolt * tail.x * 0.6;
+        const push = angular * angular * 0.25;
+        for (let j = 0; j < 3; j++) {
+          const force =
+            j === 1
+              ? 0
+              : push * (j ? tail.z : tail.x) +
+                gust * (j ? outward.z : outward.x);
+          const still = force / k,
+            x = offset[at + j] - still,
+            v = speed[at + j];
+          offset[at + j] = still + decay * (x * cos + (v + rate * x) * sin);
+          speed[at + j] = decay * (v * cos - (rate * v + k * x) * sin);
+        }
+        bend.fromArray(offset, at);
+        bend.addScaledVector(direction, -bend.dot(direction));
+        const depth = bend.dot(outward);
+        if (depth < -s.inward) bend.addScaledVector(outward, -s.inward - depth);
+        const size = bend.length();
+        if (size > s.limit) {
+          bend.multiplyScalar(s.limit / size);
+          speed[at] *= brake;
+          speed[at + 1] *= brake;
+          speed[at + 2] *= brake;
+        }
+        bend.toArray(offset, at);
+        if (
+          size > length * 2e-4 ||
+          Math.abs(speed[at]) + Math.abs(speed[at + 2]) > 1e-3
+        )
+          moving = true;
+        pose(i);
+      }
+      return moving;
+    },
+  };
+}
