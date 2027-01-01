@@ -5,17 +5,28 @@ import * as T from "three";
 const groups = {
   hair: { frequency: 1.5, damping: 0.32, limit: 14, inward: 3, breeze: 0.05 },
   skirt: { frequency: 1.15, damping: 0.42, limit: 9, inward: 2, breeze: 0.03 },
+  sleeve: { frequency: 1.9, damping: 0.45, limit: 9, inward: 3, breeze: 0.03 },
 };
 const MAX_TURN = 7; // rad/s. 빠른 드래그에서 머리가 뒤집히지 않는 한도
 
-export function findChains(bones, config) {
+// outfit은 옷이 몸에 파고들지 않도록 정한 사슬이다. 마디마다 maxAngleDeg를 넘지 않는다.
+export function findChains(bones, config, outfit = []) {
   const given = config?.chains ?? config;
-  const pattern = /^(hair|skirt)_/;
-  if (Array.isArray(given))
-    return given.map((chain) => ({
+  const pattern = /^(hair|skirt|sleeve)_/;
+  const limits = new Map(
+    outfit.map(({ bones, maxAngleDeg }) => [bones[0], maxAngleDeg]),
+  );
+  if (Array.isArray(given)) {
+    const known = new Set(given.flatMap((chain) => chain.bones));
+    return [
+      ...given,
+      ...outfit.filter((chain) => !chain.bones.some((name) => known.has(name))),
+    ].map((chain) => ({
       ...chain,
       group: chain.group ?? chain.kind ?? pattern.exec(chain.bones[0])?.[1],
+      limits: limits.get(chain.bones[0]),
     }));
+  }
   const chains = [];
   for (const [name, bone] of bones) {
     const group = pattern.exec(name)?.[1];
@@ -50,7 +61,13 @@ export function createSprings(chains, describe) {
         // 끝으로 갈수록 늦게 따라와 물결처럼 이어진다.
         omega: 2 * Math.PI * group.frequency * 0.9 ** depth,
         damping: group.damping,
-        limit: joint.length * Math.tan((group.limit * Math.PI) / 180),
+        limit:
+          joint.length *
+          Math.tan(
+            (Math.min(group.limit, group.limits?.[depth] ?? Infinity) *
+              Math.PI) /
+              180,
+          ),
         inward: joint.length * Math.tan((group.inward * Math.PI) / 180),
         breeze: group.breeze,
         phase: joints.length * 1.7,

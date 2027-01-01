@@ -61,7 +61,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   }
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const meter = query.has("fps") ? createMeter(canvas.parentElement) : null;
-  const view = { top: 0, span: 1 },
+  const view = { top: 0, span: 1, pixels: 1 },
     insets = { top: 0, bottom: 0 };
   const pinned = /^\d$/.test(query.get("quality"))
     ? +query.get("quality")
@@ -169,6 +169,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     if (!width || !height) return;
     if (resized) fit();
     if (actor) {
+      view.pixels = renderer.getPixelRatio();
       actor.frame(zoom, width, height, insets, view);
       camera.top = view.top;
       camera.bottom = view.top - view.span;

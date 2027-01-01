@@ -1,6 +1,6 @@
 import * as T from "three";
 import { atAge, fields, isMinor, styles } from "../customization";
-import { lookFor, outlineMaterial, toonMaterial, turnLight } from "./toon";
+import { fitBudget, setPixelSize, soften, turnLight } from "./soft";
 import { createSprings, findChains } from "./springs";
 
 const defaults = Object.fromEntries(
@@ -16,7 +16,6 @@ const tints = {
   hair: "hair",
   gown_main: "dress",
 };
-const outlined = ["skin", "skin_face", "hair", "gown_main"];
 // 표정별 모프. closes에 있는 모프는 눈까지 감으므로 깜빡임을 겹치지 않는다.
 const expressions = {
   normal: {},
@@ -27,7 +26,6 @@ const expressions = {
 const sides = { left: 1, right: -1 };
 // 나이별 등신. 모델 파일은 18세 비율로 만든다.
 const heads = { 13: 5.8, 18: 6.35, 30: 6.8 };
-const OUTLINE = 1.15; // CSS 픽셀
 
 // 기본값에서 0, 슬라이더 양 끝에서 -1과 1이 된다.
 export function signed(key, value) {
@@ -54,47 +52,23 @@ export function createRig({ scene, config }) {
   for (const name of ["head", "leftUpperArm", "leftHand", "rightHand"])
     if (!bone(name)) throw new Error("bone " + name);
 
-  // 재질과 외곽선
-  const width = { value: 0.001 },
-    paints = [],
-    outlines = [],
-    morphs = new Map(),
+  const plain = (name) => name.replace(/\.\d+$/, ""),
+    names = new Set(meshes.map((mesh) => plain(mesh.material.name))),
+    links = Object.entries({ ...tints, ...config.tints }).filter(([name]) =>
+      names.has(name),
+    );
+  meshes.forEach(pruneMorphs);
+  const look = soften(scene, fitBudget(names, config.materials));
+  const morphs = new Map(),
     box = new T.Box3(),
     bounds = new T.Box3();
   for (const mesh of meshes) {
-    const source = mesh.material,
-      name = source.name || mesh.name;
-    pruneMorphs(mesh);
-    const bind = mesh.matrixWorld.clone();
-    if (mesh.isSkinnedMesh)
-      bind.multiplyMatrices(
-        mesh.skeleton.bones[0].matrixWorld,
-        mesh.skeleton.boneInverses[0],
-      );
-    mesh.material = toonMaterial(source, lookFor(name), bind);
-    source.dispose();
-    mesh.frustumCulled = false;
-    if (source.transparent) mesh.renderOrder = 1;
     // computeBoundingBox()는 모프 변화량까지 더하므로 기본 형상만 따로 잰다.
     bounds.union(
       box
         .setFromBufferAttribute(mesh.geometry.attributes.position)
-        .applyMatrix4(bind),
+        .applyMatrix4(mesh.material.uniforms.uBind.value),
     );
-    const key = { ...tints, ...config.tints }[name];
-    let edge;
-    if ((config.outline ?? outlined).includes(name) && !source.transparent) {
-      edge = mesh.isSkinnedMesh
-        ? new T.SkinnedMesh(mesh.geometry, outlineMaterial(width))
-        : new T.Mesh(mesh.geometry, outlineMaterial(width));
-      edge.name = name + "_outline";
-      edge.frustumCulled = false;
-      if (mesh.isSkinnedMesh) edge.bind(mesh.skeleton, mesh.bindMatrix);
-      edge.morphTargetInfluences = mesh.morphTargetInfluences;
-      edge.morphTargetDictionary = mesh.morphTargetDictionary;
-      outlines.push(edge);
-    }
-    paints.push({ key, name, mesh, edge });
     for (const [morph, index] of Object.entries(
       mesh.morphTargetDictionary ?? {},
     )) {
@@ -113,7 +87,6 @@ export function createRig({ scene, config }) {
       setMorph(name, (weights[first] ?? 0) * (weights[second] ?? 0));
     }
   }
-  for (const { mesh, edge } of paints) if (edge) mesh.parent.add(edge);
   function setMorph(name, value) {
     weights[name] = value;
     const targets = morphs.get(name);
@@ -286,7 +259,11 @@ export function createRig({ scene, config }) {
     hand.bone.updateWorldMatrix(false, true);
   }
 
-  const chains = findChains(bones, config.springs);
+  const chains = findChains(
+    bones,
+    config.springs,
+    config.outfit?.springs?.chains,
+  );
   const springs = createSprings(chains, (name) => {
     const node = nodes.get(name);
     if (!node) return null;
@@ -366,37 +343,6 @@ export function createRig({ scene, config }) {
     blinkAt = 1.8,
     blinkTwice = false;
 
-  const color = new T.Color(),
-    white = new T.Color("#ffe9e4");
-  // 외곽선은 재질의 색을 어둡고 따뜻하게 물들인 색이다.
-  const inks = {
-    skin: new T.Color(0.21, 0.07, 0.1),
-    hair: new T.Color("#85565a"),
-    other: new T.Color("#6a4058"),
-  };
-  for (const { mesh } of paints)
-    mesh.material.uniforms.uColor.value.multiplyScalar(
-      mesh.material.userData.boost,
-    );
-  function paint(settings) {
-    for (const { key, mesh, edge } of paints) {
-      const { uColor, uShine } = mesh.material.uniforms;
-      if (key) {
-        color.set(settings[key]);
-        uColor.value.copy(color).multiplyScalar(mesh.material.userData.boost);
-        if (key === "hair" || key === "dress")
-          uShine.value
-            .copy(color)
-            .lerp(white, 0.45)
-            .multiplyScalar(key === "hair" ? 0.5 : 0.16);
-      } else color.copy(uColor.value);
-      if (edge)
-        edge.material.uniforms.uColor.value
-          .copy(color)
-          .multiply(inks[key] ?? inks.other);
-    }
-  }
-
   // 모델 파일이 변형 없이 서는 키와 파일 안의 높이. 둘의 비만큼 전체를 키운다.
   const figure = config.figure ?? {},
     base = figure.crown ?? config.height ?? 1.72,
@@ -406,14 +352,16 @@ export function createRig({ scene, config }) {
     column = (key) =>
       figure.table &&
       Object.fromEntries(
-        Object.entries(figure.table).map(([age, row]) => [age, row[key]]),
+        Object.entries(figure.table).map(([age, row]) => [age, row[key] ?? 1]),
       ),
     ratio = column("heads") ?? heads,
     limbs = column("arm") ?? { 18: 1 },
+    trunks = column("spine") ?? { 18: 1 },
+    necks = column("neck") ?? { 18: 1 },
     { heights } = styles.find((style) => style.id === 4);
 
   function apply(settings) {
-    paint(settings);
+    for (const [name, key] of links) look.paint(name, settings[key]);
     const { age } = settings;
     setMorph("age_young", T.MathUtils.clamp((18 - age) / 5, 0, 1));
     setMorph("age_mature", T.MathUtils.clamp((age - 18) / 12, 0, 1));
@@ -441,13 +389,22 @@ export function createRig({ scene, config }) {
         (suggested / base) *
         (height / suggested) ** headGrowth *
         (ageable ? ratio[18] / atAge(ratio, age) : 1);
-    const body = (height - (base - rest.head) * headScale) / rest.head;
+    // 나이가 들수록 몸통이 짧아지고 목이 길어진 만큼 머리 관절의 높이도 달라진다.
+    const shifts = ageable && "spineY" in figure,
+      trunk = shifts ? atAge(trunks, age) : 1,
+      neck = shifts ? atAge(necks, age) : 1,
+      upper = shifts ? figure.headJointY - figure.neckY : 0,
+      lower = shifts ? figure.neckY - figure.spineY : 0,
+      joint = rest.head + upper * (neck * trunk - 1) + lower * (trunk - 1),
+      body = (height - (base - rest.head) * headScale) / joint;
     scene.scale.setScalar(body);
-    bone("head").scale.setScalar(headScale / body);
+    bone("spine")?.scale.setScalar(trunk);
+    bone("neck")?.scale.setScalar(neck);
+    bone("head").scale.setScalar(headScale / (body * trunk * neck));
     const gain = figure.armGain ?? 1,
       reach =
         (1 + (settings.arm / defaults.arm - 1) * gain) *
-        (ageable ? atAge(limbs, age) : 1);
+        (ageable ? atAge(limbs, age) / trunk : 1);
     const spread = joined
       ? 0
       : T.MathUtils.degToRad(
@@ -464,7 +421,7 @@ export function createRig({ scene, config }) {
         .premultiply(q.setFromAxisAngle(a, sign * spread));
       lengthen(upper, lower, reach);
       lengthen(lower, hand, reach);
-      hand.bone.scale.setScalar(handScale / body);
+      hand.bone.scale.setScalar(handScale / (body * trunk));
     }
     root.traverse((node) => {
       if (node !== root) node.updateMatrix();
@@ -515,7 +472,8 @@ export function createRig({ scene, config }) {
     let shut = 0;
     for (let i = 0; i < moods.closes.length; i++)
       shut += actual[moods.closes[i]] ?? 0;
-    const open = Math.max(0, 1 - shut);
+    // 웃는 눈이 반쯤만 감기는 표정에서도 깜빡임을 더하지 않는다.
+    const open = Math.max(0, 1 - shut * 2);
     setMorph("smile", actual.smile);
     setMorph("joy", actual.joy);
     // 윙크로 감은 눈은 깜빡임보다 항상 더 감겨 있으므로 다시 뜨지 않는다.
@@ -567,10 +525,10 @@ export function createRig({ scene, config }) {
       const spare = Math.max(0, room * unit - frame.top * 1.02) / 2;
       view.top = frame.top + spare + insets.top * unit;
       view.span = h * unit;
-      width.value = Math.min(OUTLINE * unit, 0.0022);
+      setPixelSize(unit / view.pixels);
     },
     setOutline(on) {
-      for (const edge of outlines) edge.visible = on;
+      for (const line of look.lines) line.visible = on;
     },
     // 다음 프레임도 그려야 하면 true.
     update(dt, angle, reduced) {
@@ -596,18 +554,12 @@ export function createRig({ scene, config }) {
     },
     // 다른 스타일을 보는 동안 GPU 메모리만 비운다. 다시 그리면 자동으로 올라간다.
     release() {
-      for (const { mesh } of paints) {
-        mesh.geometry.dispose();
-        mesh.material.uniforms.uMap.value?.dispose();
-      }
+      look.release();
       for (const skeleton of skeletons) skeleton.dispose();
     },
     dispose() {
-      this.release();
-      for (const { mesh, edge } of paints) {
-        mesh.material.dispose();
-        edge?.material.dispose();
-      }
+      look.dispose();
+      for (const skeleton of skeletons) skeleton.dispose();
     },
     // 테스트와 벤치마크에서 읽는 값
     inspect: () => ({
