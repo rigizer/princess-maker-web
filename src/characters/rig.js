@@ -1,5 +1,5 @@
 import * as T from "three";
-import { figure } from "../../tools/princess/body/recipe.mjs";
+import { figure } from "../../tools/characters/shared/body/recipe.mjs";
 import { atAge, fields, isMinor } from "../customization";
 import { createDrape } from "./drape";
 import { createReach } from "./reach";

@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { figure } from "./tools/princess/body/recipe.mjs";
+import { figure } from "./tools/characters/shared/body/recipe.mjs";
 import { Quaternion, Vector3 } from "three";
 import { problems } from "./scripts/characters.mjs";
 import { borrow, routeStandIn } from "./scripts/stand-in.mjs";
