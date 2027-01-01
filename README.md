@@ -52,7 +52,7 @@ PC, 태블릿, 모바일에서 한국어·영어·일본어로 플레이할 수 
 
 ## 서비스 구조
 
-GitHub Pages가 게임 파일을 제공하고, 브라우저에서 캐릭터 생성과 편집을 처리합니다. 3D 모델은 설정값에 따라 코드로 생성하므로 외부 모델 파일이나 별도 API 서버가 필요하지 않습니다.
+GitHub Pages가 게임 파일을 제공하고, 브라우저에서 캐릭터 생성과 편집을 처리합니다. 3D 모델은 설정값에 따라 코드로 생성합니다. 프린세스는 `public/models`에 제작한 모델 파일이 있으면 그 파일을 불러오고, 없거나 읽지 못하면 코드로 만든 모델을 표시합니다. 별도 API 서버는 필요하지 않습니다.
 
 ```mermaid
 flowchart TD
@@ -88,11 +88,17 @@ npm run dev
 | --- | --- |
 | [src/main.jsx](src/main.jsx) | 편집 패널, 저장, 편집 이력, 언어 전환 |
 | [src/customization.js](src/customization.js) | 스타일별 기본값, 조절 범위, 색상표, 탭, 번역 로딩 |
-| [src/Stage.jsx](src/Stage.jsx) | 카메라, 조명, 포인터 회전, WebGL 자원 관리 |
+| [src/Stage.jsx](src/Stage.jsx) | 캔버스, 포인터 회전, 불러오기 표시 |
+| [src/viewer.js](src/viewer.js) | 카메라, 조명, 렌더 루프, 모델 교체와 WebGL 자원 관리 |
+| [src/turntable.js](src/turntable.js) | 회전 각도와 자동 회전 |
+| [src/quality.js](src/quality.js) | 실측 프레임 시간에 따른 해상도와 외곽선 조절 |
+| [src/meter.js](src/meter.js) | `?fps=1`로 켜는 성능 표시 |
+| [src/merge.js](src/merge.js) | 색과 재질이 다른 부품을 한 메시로 병합 |
+| [src/princess](src/princess) | 프린세스 모델 파일의 불러오기, 체형 변형, 명암, 머리카락과 치마의 흔들림 |
 | [src/StyleGallery.jsx](src/StyleGallery.jsx) | 스타일 선택 버튼과 초상화 |
 | [src/model.js](src/model.js) | 캐릭터의 3D 메시 생성 및 조립 |
 | [src/arms.js](src/arms.js) | 체형과 팔 길이에 맞춘 팔과 손의 위치 및 윤곽 |
-| [src/atelier.js](src/atelier.js) | 옷감과 장신구의 공통 형상 및 재질별 메시 병합 |
+| [src/atelier.js](src/atelier.js) | 옷감과 장신구의 공통 형상 |
 | [src/hairstyle.js](src/hairstyle.js) | 스타일별 머리 모양과 장식 |
 | [src/hairMesh.js](src/hairMesh.js) | 굽은 머리카락의 굵기와 윤곽, 빛이 반사되는 부분 표현 |
 | [src/costume.js](src/costume.js) | 스타일별 의상과 장식 |
@@ -113,6 +119,37 @@ npm test
 ```
 
 시스템에 `/usr/bin/chromium`이 있으면 해당 브라우저를 사용합니다. [테스트 스크립트](check.mjs)는 네 가지 화면 크기에서 캔버스와 WebGL, 초상화 버튼의 위치를 확인하고 스타일별 기본값과 언어 변경, 편집 이력, 저장 복원, 랜덤, 초기화, 한 바퀴 회전을 검사합니다.
+
+모델 파일을 불러오는 기능은 [시험용 마네킹](scripts/stand-in.mjs)으로 검사합니다. 체형 슬라이더의 양 끝, 손과 얼굴의 위치, 윙크, 움직임 줄이기 설정, 드로우콜 수를 확인합니다.
+
+### 성능 확인
+
+게임 주소 뒤에 `?fps=1`을 붙이면 현재 fps와 추정한 화면 주사율, 최근 10초의 최저 fps, 평균 fps, CPU 시간, 드로우콜이 표시됩니다. 자동 회전을 시작하면 평균을 처음부터 다시 잽니다. 해상도 자동 조절을 끄고 비교하려면 `&quality=0`을 함께 붙입니다.
+
+프레임은 화면 주사율에 맞춰 그리고, 60fps를 지키지 못할 때만 해상도를 낮춥니다. 절전 모드나 브라우저 정책 때문에 120Hz 화면에서도 60Hz 이하로 제한되는 휴대폰이 있습니다.
+
+```sh
+npm run bench
+```
+
+390×844 화면에서 CPU를 4배와 6배로 늦춰 여섯 스타일의 프레임당 CPU 시간, 드로우콜, 삼각형, 메모리 할당량을 잽니다. GPU가 그리는 시간은 빠져 있으므로 이 수치로 휴대폰의 fps를 판단할 수 없습니다. 실제 fps는 휴대폰에서 `?fps=1`로 확인하세요. `-- --stand-in`을 붙이면 프린세스를 시험용 마네킹으로 잽니다.
+
+### 프린세스 모델 파일
+
+`public/models/princess.json`과 `princess.glb`를 함께 둡니다. 키 172cm가 1.72 단위인 정면(+Z) 모델이어야 하고 발이 원점에 있어야 합니다. 뼈 이름은 VRM 휴머노이드 이름을 따릅니다. 재질 이름은 `skin`, `skin_face`, `face`, `iris`, `hair`, `gown_main`, `gown_trim`, `metal`입니다. 모프 이름은 [rig.js](src/princess/rig.js)에서 확인할 수 있습니다. meshopt와 WebP로 압축한 GLB도 읽습니다.
+
+`princess.json`은 `{}`만 있어도 됩니다. 필요한 항목만 적어 기본값을 바꿉니다.
+
+| 키 | 기본값과 역할 |
+| --- | --- |
+| `model` | `princess.glb`. 파일을 교체할 때 이름을 바꾸면 이전 캐시를 피할 수 있습니다. |
+| `height` | `1.72`. 왕관을 뺀 키입니다. |
+| `bones` | `{ "head": "실제 뼈 이름" }` 형식으로 이름이 다른 뼈를 연결합니다. |
+| `pose` | `{ "leftUpperArm": [x, y, z] }` 형식의 기본 자세입니다. 모델 축을 기준으로 한 각도나 쿼터니언입니다. `poses`와 `recommendedPose`로 적어도 됩니다. 없으면 벌린 팔을 몸 옆으로 내립니다. |
+| `tints` | 재질과 색상 설정의 연결입니다. 예를 들어 `{ "gown_trim": "dress" }`로 적습니다. |
+| `outline` | 외곽선을 그릴 재질 이름의 목록입니다. |
+| `springs` | `[{ "group": "hair", "bones": ["hair_0", "hair_1"], "frequency": 1.5, "damping": 0.32, "limit": 14, "inward": 3 }]`. 없으면 `hair_*`와 `skirt_*` 뼈에서 찾습니다. |
+| `expressions` | `{ "wink": { "blink_L": 1, "smile": 0.7 }, "closes": ["joy"] }` 형식의 표정입니다. `closes`에는 눈까지 감기는 모프를 적습니다. |
 
 ## 개발과 기여
 
