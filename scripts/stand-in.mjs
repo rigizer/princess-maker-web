@@ -1,6 +1,6 @@
 // 프린세스 모델 파일이 없어도 불러오기, 모프, 뼈, 재질 연결을 검사할 수 있게
 // 코드로만 만드는 시험용 마네킹. 외부 모델의 형상이나 수치는 쓰지 않는다.
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as T from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
@@ -308,42 +308,4 @@ export async function routeStandIn(page, extra = {}, folder) {
   await page.route("**/models/princess.glb", (route) =>
     route.fulfill({ body: glb, contentType: "model/gltf-binary" }),
   );
-}
-
-// 프린세스 파일을 다른 스타일의 이름으로 복사한 모델 폴더를 만든다. 새 모델이 들어오기
-// 전에 불러오기와 전환, 스타일별 설정을 검사한다.
-export function borrow(folder, names) {
-  const from = "public/models/",
-    config = JSON.parse(readFileSync(from + "princess.json", "utf8")),
-    row = config.figure.table[20];
-  row.defaultHeight = 166;
-  mkdirSync(join(folder, "models"), { recursive: true });
-  for (const name of ["princess.json", config.model ?? "princess.glb"])
-    copyFileSync(from + name, join(folder, "models", name));
-  for (const name of names)
-    writeFileSync(
-      join(folder, "models", name + ".json"),
-      JSON.stringify({
-        ...config,
-        model: config.model ?? "princess.glb",
-        recommendedPose: "chest",
-        materials: { skin_face: { shade: "#b0a0ff" } },
-        defaults: { ...config.defaults, age: 20, height: 166, bust: 90 },
-        app: {
-          colours: {
-            skin: "#ffdfce",
-            eyes: "#e43569",
-            hair: "#362039",
-            tip: "#123456",
-            dress: "#9b194e",
-          },
-          lids: "upturned",
-          glint: "sparkle",
-          poses: {
-            chest: { ko: name + " 하나", en: name + " one", ja: name + " 1" },
-            open: { ko: name + " 둘", en: name + " two", ja: name + " 2" },
-          },
-        },
-      }),
-    );
 }
