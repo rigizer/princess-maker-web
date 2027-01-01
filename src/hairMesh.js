@@ -1,11 +1,14 @@
 import * as THREE from "three";
+import { hairMaterial } from "./shading";
 
 // Each lock is a curved, flattened tube. Store the whole haircut in one mesh.
-export function hairMesh(hair, add) {
+// With `flowing`, highlights follow the strands instead of a fixed height.
+export function hairMesh(hair, add, { flowing = false } = {}) {
   const positions = [],
     indices = [],
     shades = [],
-    uv = [];
+    uv = [],
+    strands = [];
   const tint = new THREE.Color(hair);
   const shine = new THREE.Color("#ffe6f2");
   const light = new THREE.Color();
@@ -34,30 +37,37 @@ export function hairMesh(hair, add) {
       widths.getPoint(t, size);
       const radius = Math.max(0.0001, size.y);
       const l = Math.hypot(tangent.x, tangent.y) || 1;
-      const dx = tangent.y / l,
-        dy = -tangent.x / l;
+      const across = new THREE.Vector3(tangent.y / l, -tangent.x / l, 0),
+        out = new THREE.Vector3(0, 0, 1);
+      if (flowing) {
+        // Lay each ribbon flat against the head, including its sides.
+        out.set(p.x, Math.min(0, (p.y - 0.75) * 1.1), p.z);
+        across.copy(tangent).cross(out).normalize();
+        out.copy(across).cross(tangent).normalize();
+      }
       for (let j = 0; j <= sides; j++) {
         const a = (j / sides) * Math.PI * 2;
         const width = Math.cos(a),
           height = Math.sin(a);
-        const x = p.x + radius * width * dx,
-          y = p.y + radius * width * dy,
-          z = p.z + radius * height * depth;
+        const x = p.x + radius * (width * across.x + height * depth * out.x),
+          y = p.y + radius * (width * across.y + height * depth * out.y),
+          z = p.z + radius * (width * across.z + height * depth * out.z);
         const glint =
           0.36 + 0.118 * Math.abs(x) + 0.036 * Math.sin(phase + width * 3);
         const flash =
           Math.exp(-(((y - glint) / 0.054) ** 2)) *
           (0.39 + 0.39 * Math.sin(phase + width * 11));
-        const sheen =
-          Math.exp(-(((y - glint) / 0.214) ** 2)) * 0.049 +
-          flash * 0.297 +
-          Math.exp(
-            -(
-              ((y - 2.617 + 0.146 * width + 0.29 * Math.sin(phase)) / 0.42) **
-              2
-            ),
-          ) *
-            0.009;
+        const sheen = flowing
+          ? 0
+          : Math.exp(-(((y - glint) / 0.214) ** 2)) * 0.049 +
+            flash * 0.297 +
+            Math.exp(
+              -(
+                ((y - 2.617 + 0.146 * width + 0.29 * Math.sin(phase)) / 0.42) **
+                2
+              ),
+            ) *
+              0.009;
         const value =
           (0.55 + 0.45 * Math.abs(height)) *
           (0.91 + 0.1 * Math.cos(phase)) *
@@ -70,6 +80,7 @@ export function hairMesh(hair, add) {
         positions.push(x, y, z);
         shades.push(light.r, light.g, light.b);
         uv.push((1 + width) / 2, t);
+        strands.push(tangent.x, tangent.y, tangent.z, phase);
         if (j && i)
           indices.push(
             n - sides - 2,
@@ -91,6 +102,10 @@ export function hairMesh(hair, add) {
       ["uv", uv, 2],
     ])
       geo.setAttribute(name, new THREE.Float32BufferAttribute(arr, count));
+    if (flowing) {
+      geo.setAttribute("strand", new THREE.Float32BufferAttribute(strands, 4));
+      geo.computeVertexNormals();
+    }
     const mesh = add(geo, hair);
     const canvas = document.createElement("canvas");
     canvas.width = 256;
@@ -108,11 +123,10 @@ export function hairMesh(hair, add) {
       ctx.stroke();
     }
     const map = new THREE.CanvasTexture(canvas);
-    mesh.material = new THREE.MeshBasicMaterial({
-      map,
-      vertexColors: true,
-      side: THREE.DoubleSide,
-    });
+    const options = { map, vertexColors: true, side: THREE.DoubleSide };
+    mesh.material = flowing
+      ? hairMaterial(options)
+      : new THREE.MeshBasicMaterial(options);
   }
   return { lock, finish };
 }
