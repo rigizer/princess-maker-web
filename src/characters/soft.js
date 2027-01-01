@@ -37,6 +37,17 @@ export function setBackdrop(colour, power = 1) {
   backOn.value = colour == null ? 0 : power;
   if (colour != null) back.value.set(colour);
 }
+// 배경, 눈썹, 앞머리 그림자, 스타킹의 색은 화면의 캐릭터 하나에만 맞춰져 있다. 여러
+// 캐릭터를 오갈 때 지금 값을 기억했다가 되돌리는 함수를 돌려준다.
+export function keepColours() {
+  const shared = [back, faceTint, under, brow],
+    colours = shared.map(({ value }) => value.clone()),
+    power = backOn.value;
+  return () => {
+    shared.forEach(({ value }, i) => value.copy(colours[i]));
+    backOn.value = power;
+  };
+}
 export function setPixelSize(metres) {
   unit.value = metres;
 }
@@ -852,17 +863,18 @@ export function soften(root, options = {}) {
         if (name === "iris") lift(c);
       }
     },
+    textures() {
+      const all = new Set();
+      for (const { material } of meshes)
+        for (const name of ["uMap", "uShadeMap", "uRingMap"])
+          if (material.uniforms[name].value)
+            all.add(material.uniforms[name].value);
+      return [...all];
+    },
     // GPU 메모리만 비운다. 다시 그리면 three.js가 자동으로 올린다.
     release() {
-      for (const m of meshes) {
-        m.geometry.dispose();
-        for (const u of [
-          m.material.uniforms.uMap,
-          m.material.uniforms.uShadeMap,
-          m.material.uniforms.uRingMap,
-        ])
-          u.value?.dispose();
-      }
+      for (const m of meshes) m.geometry.dispose();
+      for (const texture of this.textures()) texture.dispose();
     },
     dispose() {
       this.release();

@@ -37,7 +37,8 @@ import {
   offered,
   range,
   shots,
-  styles,
+  find,
+  label,
   tabs,
   preset,
   randomize,
@@ -236,12 +237,12 @@ const Field = memo(function Field({
             return (
               <button
                 key={color}
-                title={t[color] || color}
+                title={label(t, styleId, k, color) || color}
                 className={choice === v ? "selected" : ""}
                 style={{ background: color }}
                 onClick={() => onPick(k, choice)}
               >
-                {t[color]}
+                {label(t, styleId, k, color)}
               </button>
             );
           })}
@@ -274,8 +275,8 @@ function App() {
     [zoom, setZoom] = useState(6.95),
     [shot, setShot] = useState("near"),
     [auto, spin] = useState(false),
-    // 나이 변형이 있는 프린세스 모델을 쓸 수 있는지. 불러온 뒤에 확정된다.
-    [ageable, setAgeable] = useState(true);
+    // 나이를 바꿀 수 없는 모델이거나 파일을 읽지 못한 스타일. 불러온 뒤에 확정된다.
+    [fixed, setFixed] = useState({});
   const [history, set] = useState(() => [restore(localStorage.princess)]),
     [index, go] = useState(0);
   const p = history[index],
@@ -284,6 +285,10 @@ function App() {
   const saved = JSON.stringify(p) === snapshot;
 
   const sliding = useRef(false);
+  const ageable = (id) => find(id).authored && !fixed[id];
+  const setAgeable = useHandler((id, yes) =>
+    setFixed((old) => (!!old[id] === !yes ? old : { ...old, [id]: !yes })),
+  );
   function edit(next, continuous = false) {
     if (continuous && sliding.current) {
       set((old) => [...old.slice(0, -1), next]);
@@ -298,7 +303,7 @@ function App() {
   const open = useHandler((i) => {
     select(i);
     setShot(shots[i]);
-    if (styles.find(({ id }) => id === p.styleId).age) setZoom(6.95);
+    if (find(p.styleId).authored) setZoom(6.95);
   });
   const rotate = useHandler((value) => {
     spin(false);
@@ -377,8 +382,8 @@ function App() {
             if (!offered(p, k)) return null;
             // 모델 파일이 있어야 하는 항목은 불러온 모델이 지원할 때만 보여 준다.
             if (
-              !ageable &&
-              styles.find(({ id }) => id === p.styleId).age &&
+              !ageable(p.styleId) &&
+              find(p.styleId).authored &&
               ["age", "tip", "lids", "glint", "pose"].includes(k)
             )
               return null;

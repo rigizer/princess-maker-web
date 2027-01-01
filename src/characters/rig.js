@@ -1,10 +1,11 @@
 import * as T from "three";
 import { figure } from "../../tools/princess/body/recipe.mjs";
-import { atAge, fields, isMinor, styles } from "../customization";
+import { atAge, fields, isMinor } from "../customization";
 import { createDrape } from "./drape";
 import { createReach } from "./reach";
 import {
   fitBudget,
+  keepColours,
   setBackdrop,
   setPixelSize,
   soften,
@@ -13,12 +14,6 @@ import {
 import { createSprings, findChains } from "./springs";
 import { placeOf, turnOf } from "./world";
 
-const defaults = Object.fromEntries(
-  Object.entries({
-    ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, v[2]])),
-    ...styles.find((style) => style.id === 4).values,
-  }),
-);
 const tints = {
   skin: "skin",
   skin_face: "skin",
@@ -36,13 +31,13 @@ const expressions = {
 };
 // 눈매와 눈빛, 자세의 선택지마다 모델 파일에서 쓰는 이름
 const lids = [null, "eye_droopy", "eye_upturned"],
-  glints = [null, "hl_sparkle", "hl_dew"],
-  poses = ["idle", "chest", "open"];
+  glints = [null, "hl_sparkle", "hl_dew"];
 const sides = { left: 1, right: -1 };
 // 나이별 등신. 모델 파일의 표가 없을 때 쓴다.
-const heads = { 13: 5.1, 18: 5.6, 30: 6 };
+const heads = { 13: 5.1, 18: 5.6, 30: 6 },
+  tall = { 13: 156, 14: 161, 15: 165, 16: 168, 17: 170, 18: 172 };
 // 무대 배경의 밝은 색. 빛 반대쪽 윤곽에 옅게 비친다.
-const STAGE = "#ff9cc4";
+const STAGE = { colour: "#ff9cc4", power: 0.18 };
 // 0도에서도 몸을 살짝 돌려 세운다.
 const TURN = T.MathUtils.degToRad(-17);
 
@@ -55,16 +50,20 @@ function tip(bone, into) {
   return into.add(before.subVectors(into, before).clampLength(0, 0.13));
 }
 
-// 기본값에서 0, 슬라이더 양 끝에서 -1과 1이 된다.
-export function signed(key, value) {
-  const [min, max] = fields[key],
-    middle = defaults[key];
-  return value < middle
-    ? (value - middle) / (middle - min)
-    : (value - middle) / (max - middle);
-}
-
-export function createRig({ scene, config }) {
+export function createRig({ scene, config }, style) {
+  const rest = (key) =>
+    config.morphMap?.[key]?.rest ?? config.defaults?.[key] ?? style.values[key];
+  // 모델을 만든 모양에서 0, 슬라이더 양 끝에서 -1과 1이 된다.
+  function signed(key, value) {
+    const middle = rest(key),
+      min = config.morphMap?.[key]?.min?.[0] ?? fields[key][0],
+      max = config.morphMap?.[key]?.max?.[0] ?? fields[key][1],
+      side = value < middle ? middle - min : max - middle;
+    return side > 0 ? T.MathUtils.clamp((value - middle) / side, -1, 1) : 0;
+  }
+  const poses = config.app?.poses
+    ? Object.keys(config.app.poses)
+    : ["idle", "chest", "open"];
   const root = new T.Group(),
     bones = new Map(),
     meshes = [],
@@ -87,7 +86,8 @@ export function createRig({ scene, config }) {
     );
   meshes.forEach(pruneMorphs);
   const look = soften(scene, fitBudget(names, config.materials));
-  setBackdrop(STAGE, 0.18);
+  const { colour, power } = { ...STAGE, ...config.app?.backdrop };
+  setBackdrop(colour, power);
   const morphs = new Map(),
     box = new T.Box3(),
     bounds = new T.Box3();
@@ -152,6 +152,7 @@ export function createRig({ scene, config }) {
     upper: resolve(side + "UpperArm"),
     lower: resolve(side + "LowerArm"),
     hand: resolve(side + "Hand"),
+    side,
     sign,
   }));
   function strike(name) {
@@ -245,14 +246,14 @@ export function createRig({ scene, config }) {
   // 움직이지 않는 뼈는 매 프레임 행렬을 다시 만들지 않는다.
   const moving = new Set(idle.map(({ bone }) => bone));
   for (const name of bones.keys())
-    if (/^(hair|skirt)_/.test(name)) moving.add(bones.get(name));
+    if (/^(hair|skirt|cape)_/.test(name)) moving.add(bones.get(name));
   for (const chain of chains)
     for (const name of chain.bones) moving.add(bones.get(name));
   root.traverse((node) => {
     if (node !== root && !moving.has(node)) node.matrixAutoUpdate = false;
   });
 
-  const frame = { top: 0, chin: 0, hands: 0, half: 0 };
+  const frame = { top: 0, peak: 0, chin: 0, hands: 0, half: 0 };
   const wanted = { smile: 0, joy: 0, blink_L: 0, blink_R: 0 },
     actual = { ...wanted },
     moods = { ...expressions, ...config.expressions };
@@ -266,13 +267,13 @@ export function createRig({ scene, config }) {
 
   // 나이와 키, 팔 길이를 뼈 배율로 바꾸는 값. 모델을 만들 때와 같은 계산식을 쓴다.
   const ageable = morphs.has("age_young") && morphs.has("age_mature"),
-    { heights } = styles.find((style) => style.id === 4),
+    heights = style.heights ?? tall,
     joint = nodes.get(bone("head").name).world.elements[13],
     crown = config.figure?.crown ?? config.height ?? 1.72,
     // 계산식의 머리 높이는 머리 관절부터 잰다. 턱부터 잰 등신을 그에 맞춘다.
     headRatio = crown / (crown - joint) / 6.35;
   const recipe = {
-    defaults: { arm: defaults.arm },
+    defaults: { arm: rest("arm") },
     figure: {
       ages: [13, 30],
       defaultAge: 18,
@@ -308,7 +309,14 @@ export function createRig({ scene, config }) {
     root.updateMatrixWorld(true);
   };
   const reach = createReach({ meshes, nodes, resolve, arms }),
-    drape = createDrape({ meshes, nodes, resolve, chains, tip });
+    drape = createDrape({
+      meshes,
+      nodes,
+      resolve,
+      chains,
+      tip,
+      ...config.drape,
+    });
   let stance = null,
     planted = false;
   // 손이 놓일 자리는 모델을 만든 나이와 키에서 잰다.
@@ -321,15 +329,26 @@ export function createRig({ scene, config }) {
     scene.scale.setScalar(1);
     proportion({});
     refresh();
-    if (authored) reach.measure();
+    if (authored) reach.measure(config.reach?.[name]);
     root.rotation.y = turn;
   }
 
   // 슬라이더를 끄는 동안에는 설정이 프레임마다 바뀐다. 바뀐 설정에 딸린 것만 고친다.
   const painted = {},
     body = ["age", "height", "build", "bust", "waist", "hips", "arm", "pose"];
-  let applied = {};
+  let applied = {},
+    shown = false,
+    colours = keepColours();
+  // 화면에 없는 동안 바꾼 색이 지금 보이는 캐릭터에 번지지 않게 한다.
   function apply(settings) {
+    if (shown) return dress(settings);
+    const visible = keepColours();
+    colours();
+    dress(settings);
+    colours = keepColours();
+    visible();
+  }
+  function dress(settings) {
     for (const [name, key] of links) {
       const colour = settings[key];
       if (!colour || colour === painted[name]) continue;
@@ -341,7 +360,7 @@ export function createRig({ scene, config }) {
     setMorph("age_mature", T.MathUtils.clamp((age - 18) / 12, 0, 1));
     // 18세 미만에서는 가슴과 엉덩이 설정을 적용하지 않는다.
     if (isMinor(settings))
-      settings = { ...settings, bust: defaults.bust, hips: defaults.hips };
+      settings = { ...settings, bust: rest("bust"), hips: rest("hips") };
     for (const key of ["build", "bust", "waist", "hips"]) {
       const value = signed(key, settings[key]);
       setMorph(key + "_min", Math.max(0, -value));
@@ -397,12 +416,15 @@ export function createRig({ scene, config }) {
     frame.chin = placeOf(bone("head"), a).y;
     frame.top = frame.chin + (bounds.max.y - joint) * headScale;
     frame.hands = Infinity;
+    frame.peak = frame.top;
     frame.half = 0;
     for (const { hand, lower } of arms) {
       placeOf(lower.bone, a);
       frame.half = Math.max(frame.half, Math.abs(a.x) + 0.06);
       placeOf(hand.bone, a);
       frame.hands = Math.min(frame.hands, a.y - 0.19 * handScale);
+      // 머리 위로 든 손도 화면에 담는다.
+      frame.peak = Math.max(frame.peak, a.y + 0.17 * handScale);
       frame.half = Math.max(frame.half, Math.abs(a.x) + 0.1);
     }
     root.rotation.y = turn;
@@ -461,6 +483,17 @@ export function createRig({ scene, config }) {
 
   return {
     object: root,
+    authored: true,
+    // 화면에 오르고 내릴 때 부른다.
+    show() {
+      shown = true;
+      colours();
+    },
+    hide() {
+      shown = false;
+      colours = keepColours();
+    },
+    textures: () => look.textures(),
     ageable,
     apply,
     // 조작부 위쪽 공간에 near는 치마까지, bust는 얼굴과 가슴 위쪽을, full은 왕관부터
@@ -470,7 +503,7 @@ export function createRig({ scene, config }) {
       const room = Math.max(40, h - insets.top - insets.bottom),
         wide = (frame.half * 2.1) / w,
         head = frame.top - frame.chin,
-        full = Math.max((frame.top * 1.04) / room, wide),
+        full = Math.max((frame.peak * 1.04) / room, wide),
         start = {
           full,
           near: Math.max((frame.top * 0.6) / room, wide),
@@ -485,8 +518,13 @@ export function createRig({ scene, config }) {
                 Math.log(3 / 6.95)
             : ratio * Math.max(1, Math.log(full / start) / Math.log(16 / 6.95)),
         );
-      const spare = Math.max(0, room * unit - frame.top * 1.02) / 2;
-      view.top = frame.top + spare + insets.top * unit;
+      const top = T.MathUtils.lerp(
+          frame.top,
+          frame.peak,
+          T.MathUtils.smoothstep(unit / full, 0.55, 1),
+        ),
+        spare = Math.max(0, room * unit - top * 1.02) / 2;
+      view.top = top + spare + insets.top * unit;
       view.span = h * unit;
     },
     setPixelSize,
@@ -522,6 +560,7 @@ export function createRig({ scene, config }) {
     },
     dispose() {
       look.dispose();
+      for (const texture of look.textures()) texture.source.data?.close?.();
       for (const skeleton of skeletons) skeleton.dispose();
     },
     // 테스트와 벤치마크에서 읽는 값

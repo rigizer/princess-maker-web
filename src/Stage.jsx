@@ -41,7 +41,7 @@ export function Stage({
       </div>
       <canvas
         ref={canvas}
-        aria-busy={loading}
+        aria-busy={!!loading}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = [e.clientX, turntable.angle];
@@ -53,7 +53,7 @@ export function Stage({
         }}
       />
       {loading && (
-        <div className="loading" role="status">
+        <div className={"loading " + loading} role="status">
           <i>✦</i>
           {loadingText}
         </div>

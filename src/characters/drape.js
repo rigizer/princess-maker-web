@@ -2,12 +2,18 @@ import * as T from "three";
 import { createFollower } from "./follow";
 import { placeOf, turnOf } from "./world";
 
-const LIFT = 0.014;
-
 // 뒷머리는 머리 뼈에 매달려 있어서, 고개를 기울이거나 나이에 따라 머리 크기가 달라지면
 // 등에서 뜨거나 파고든다. 모델을 만들 때 등 위에 놓은 길을 몸통에 맞춰 옮기고, 마디마다
 // 그 길을 따라 눕힌다.
-export function createDrape({ meshes, nodes, resolve, chains, tip }) {
+export function createDrape({
+  meshes,
+  nodes,
+  resolve,
+  chains,
+  tip,
+  lift = 0.014, // 허리 뒤의 리본을 덮으려고 띄우는 거리
+  below = 1.12, // 띄우기 시작하는 높이
+}) {
   const chest = resolve("upperChest") ?? resolve("chest"),
     hips = resolve("hips"),
     follow = createFollower(meshes),
@@ -24,9 +30,9 @@ export function createDrape({ meshes, nodes, resolve, chains, tip }) {
               path.push(tip(links.at(-1).bone, new T.Vector3()));
               // 허리 뒤의 리본을 덮는 끝부분은 조금 더 띄우고, 체형을 따라 밀려나게 한다.
               const shifts = path.map((spot, i) =>
-                i > 1 && spot.y < 1.12 ? follow([spot], 0.1) : [],
+                i > 1 && spot.y < below ? follow([spot], 0.1) : [],
               );
-              for (const spot of path) if (spot.y < 1.12) spot.z -= LIFT;
+              for (const spot of path) if (spot.y < below) spot.z -= lift;
               // 어릴수록 머리가 커서 끝이 치마까지 내려온다. 그 아래는 치마의 경사를 따른다.
               const end = path.at(-1);
               path.push(new T.Vector3(end.x * 1.1, end.y - 0.12, end.z - 0.05));

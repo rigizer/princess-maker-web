@@ -1,8 +1,12 @@
 import { PersonStanding, VenetianMask, Wind, Shirt, Smile } from "lucide-react";
+import characters from "virtual:characters";
 export const languages = Object.fromEntries(
   Object.entries(
     import.meta.glob("./locales/*.json", { eager: true, import: "default" }),
-  ).map(([path, data]) => [path.split("/").pop().split(".")[0], data]),
+  ).map(([path, data]) => {
+    const code = path.split("/").pop().split(".")[0];
+    return [code, { ...data, code }];
+  }),
 );
 const colors = [
   "#362039",
@@ -87,7 +91,8 @@ export const tabs = [
 ];
 
 // Persisted IDs are stable even if the gallery is reordered.
-export const styles = [
+// 모델 파일이 있는 스타일의 수치는 그 파일의 값이 우선한다.
+const sketches = [
   {
     id: 0,
     name: "gothic",
@@ -159,9 +164,6 @@ export const styles = [
   {
     id: 4,
     name: "princess",
-    // 모델 파일이 나이를 지원하므로 범위와 나이별 추천 키를 따로 둔다.
-    age: [13, 30],
-    heights: { 13: 156, 14: 161, 15: 165, 16: 168, 17: 170, 18: 172 },
     values: {
       age: 18,
       height: 172,
@@ -176,11 +178,7 @@ export const styles = [
       eyes: "#8cc0ff",
       skin: "#fff0e5",
       length: 80,
-      // 모델 파일이 있는 스타일에서만 고를 수 있다.
       tip: "#ffc2e9",
-      lids: 0,
-      glint: 0,
-      pose: 0,
     },
   },
   {
@@ -203,11 +201,57 @@ export const styles = [
     },
   },
 ];
-const find = (styleId) =>
+const sliders = Object.fromEntries(
+  Object.entries(fields)
+    .filter(([, values]) => typeof values[0] === "number")
+    .map(([key, values]) => [key, values[2]]),
+);
+export const styles = sketches.map((sketch) => {
+  const before = { ...sliders, mood: 0, ...sketch.values },
+    model = characters[sketch.name];
+  if (!model) {
+    const { tip: _, ...values } = before;
+    return { ...sketch, values };
+  }
+  const order = (key) => Math.max(0, fields[key].indexOf(model[key]));
+  return {
+    ...sketch,
+    ...model,
+    authored: true,
+    poses: model.poses && Object.entries(model.poses),
+    // 머리끝 색과 눈매, 눈빛, 자세는 모델 파일이 있는 스타일에서만 고를 수 있다.
+    values: {
+      ...before,
+      tip: fields.tip[0],
+      ...model.values,
+      lids: order("lids"),
+      glint: order("glint"),
+      pose: 0,
+    },
+    // 코드로 만든 캐릭터를 쓰던 때의 기본값
+    before: sketch.name === "princess" ? null : before,
+  };
+});
+export const find = (styleId) =>
   styles.find((item) => item.id === styleId) ?? styles[0];
-// 스타일에 맞는 슬라이더의 최솟값과 최댓값
-export const range = (styleId, key) =>
-  (key === "age" && find(styleId).age) || fields[key];
+// 스타일에 맞는 슬라이더의 최솟값과 최댓값, 또는 선택지
+export function range(styleId, key) {
+  const { age, poses, values } = find(styleId),
+    options = fields[key];
+  if (key === "age" && age) return age;
+  if (key === "pose" && poses) return poses.map(([name]) => name);
+  const own = values[key];
+  // 모델의 기본색이 색상표에 없으면 끝에 더한다.
+  return typeof own === "string" && !options.includes(own)
+    ? [...options, own]
+    : options;
+}
+// 선택지에 붙이는 이름. 자세는 스타일마다 이름이 다르다.
+export function label(t, styleId, key, choice) {
+  const poses = key === "pose" && find(styleId).poses,
+    names = poses && poses.find(([name]) => name === choice)?.[1];
+  return names ? (names[t.code] ?? names.en) : t[choice];
+}
 // { 나이: 값 } 표에서 사이 나이의 값을 직선으로 잇는다.
 export function atAge(table, age) {
   const ages = Object.keys(table)
@@ -237,29 +281,23 @@ export function change(settings, key, value) {
 const pick = (choices) => choices[Math.floor(Math.random() * choices.length)];
 export function preset(styleId = 0) {
   const style = find(styleId);
-  const defaults = Object.fromEntries(
-    Object.entries(fields)
-      .filter(([, values]) => typeof values[0] === "number")
-      .map(([key, values]) => [key, values[2]]),
-  );
   return {
     styleId: style.id,
-    ...defaults,
-    mood: 0,
     ...style.values,
     ...(style.heights && { ownHeight: false }),
   };
 }
-// 나이를 조절할 수 없는 모델이면 슬라이더가 숨는 나이를 뽑지 않는다.
-export function randomize(ageable = true) {
+// 모델을 쓸 수 없는 스타일이면 슬라이더가 숨는 나이를 뽑지 않는다.
+export function randomize(ageable = () => true) {
   const result = preset(pick(styles).id);
   if ("ownHeight" in result) result.ownHeight = true;
-  for (const [key, options] of Object.entries(fields)) {
+  for (const key of Object.keys(fields)) {
     if (!(key in result)) continue;
+    const options = range(result.styleId, key);
     if (named(key)) result[key] = Math.floor(Math.random() * options.length);
     else if (typeof options[0] === "number") {
-      let [min, max] = range(result.styleId, key);
-      if (key === "age" && !ageable) min = Math.max(min, 18);
+      let [min, max] = options;
+      if (key === "age" && !ageable(result.styleId)) min = Math.max(min, 18);
       result[key] = min + Math.floor(Math.random() * (max - min + 1));
     } else result[key] = pick(options);
   }
@@ -272,33 +310,42 @@ export function restore(snapshot) {
   if (!snapshot) return preset(4);
   try {
     const saved = JSON.parse(snapshot);
-    const result = preset(saved?.styleId);
-    for (const [key, options] of Object.entries(fields)) {
-      if (!(key in result)) continue;
-      const value = renamed[saved?.[key]] ?? saved?.[key];
+    const result = preset(saved?.styleId),
+      style = find(result.styleId),
+      // 새 모델이 들어오기 전의 저장본. 손대지 않은 항목은 새 기본값을 따른다.
+      untouched =
+        style.before && saved && !("tip" in saved)
+          ? (key) => saved[key] === style.before[key]
+          : () => false;
+    for (const key of Object.keys(fields)) {
+      if (!(key in result) || untouched(key)) continue;
+      const options = range(style.id, key),
+        value = renamed[saved?.[key]] ?? saved?.[key];
       const allowed = named(key)
         ? Number.isInteger(value) && value >= 0 && value < options.length
         : typeof options[0] === "number"
           ? Number.isInteger(value) &&
-            value >= range(result.styleId, key)[0] &&
-            value <= range(result.styleId, key)[1]
+            value >= options[0] &&
+            value <= options[1]
           : options.includes(value);
       if (allowed) result[key] = value;
       // 20~60세였던 예전 저장값은 새 범위의 가장 많은 나이로 옮긴다.
       else if (
         key === "age" &&
         Number.isInteger(value) &&
-        value > range(result.styleId, key)[1] &&
-        value <= options[1]
+        value > options[1] &&
+        value <= fields.age[1]
       )
-        result.age = range(result.styleId, key)[1];
+        result.age = options[1];
     }
+    if (untouched("height"))
+      result.height = Math.round(atAge(style.heights, result.age));
     // 예전 저장값에는 표시가 없으므로 기본 키와 다르면 직접 정한 것으로 본다.
     if ("ownHeight" in result)
       result.ownHeight =
         typeof saved?.ownHeight === "boolean"
           ? saved.ownHeight
-          : result.height !== find(result.styleId).values.height;
+          : !untouched("height") && result.height !== style.values.height;
     return result;
   } catch {
     return preset();

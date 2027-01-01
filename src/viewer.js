@@ -3,12 +3,14 @@ import { createPrincess } from "./model";
 import { disposeModel } from "./merge";
 import { createQuality } from "./quality";
 import { createMeter } from "./meter";
-import { fields, isMinor } from "./customization";
+import { fields, find, isMinor, preset, styles } from "./customization";
 
-const PRINCESS = 4;
+// 그래픽 메모리와 일반 메모리에 남겨 둘 캐릭터 수
+const WARM = 2,
+  KEPT = 3;
 const query = new URLSearchParams(location.search);
 
-// 코드로 만든 모델의 나이는 20세부터다. 그보다 어린 프린세스를 모델 파일 없이
+// 코드로 만든 모델의 나이는 20세부터다. 그보다 어린 캐릭터를 모델 파일 없이
 // 보여 줄 때는 가슴과 엉덩이를 가장 곧은 값으로 둔다.
 function adapt(settings) {
   if (settings.age >= fields.age[0]) return settings;
@@ -77,9 +79,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     shot = "near",
     glide = 1, // 시점을 옮기는 정도. 1이면 다 옮긴 상태
     actor = null,
-    rig = null, // 한 번 읽은 프린세스 모델
-    opening = null,
-    missing = false,
+    shown = null, // 화면에 있는 스타일의 번호
     edited = false,
     resized = true,
     width = 0,
@@ -89,7 +89,12 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     sharpen = 0,
     sharp = false,
     lit = "",
+    prefetching = false,
     closed = false;
+  const rigs = new Map(), // 읽은 모델. 마지막에 본 것이 뒤에 온다.
+    warm = new Set(), // 그래픽 메모리에 올라가 있는 모델
+    opening = new Set(),
+    missing = new Set();
 
   function wake() {
     if (request || closed || document.hidden) return;
@@ -104,65 +109,123 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   function show(next) {
     const previous = actor;
     actor = next;
+    shown = next ? settings.styleId : null;
     if (previous) scene.remove(previous.object);
+    previous?.hide?.();
+    next?.show?.();
     if (next) scene.add(next.object);
     next?.setOutline?.(quality.current.outline);
     return previous;
   }
 
-  function open() {
-    onLoading(true);
-    opening ??= import("./princess/index.js")
-      .then((module) => module.openPrincess())
-      .then(async (loaded) => {
+  // 모델을 읽고 그릴 준비를 마친다. 그동안 화면에는 보던 캐릭터가 남는다.
+  async function open(style) {
+    const { id } = style;
+    opening.add(id);
+    try {
+      let rig = rigs.get(id);
+      if (!rig) {
+        const { openCharacter } = await import("./characters/index.js");
+        rig = await openCharacter(style);
+        if (closed) return rig.dispose();
+        rigs.set(id, rig);
+        rig.apply(settings.styleId === id ? settings : preset(id));
         // 첫 프레임이 끊기지 않도록 셰이더를 먼저 준비한다.
-        loaded.apply(settings);
-        scene.add(loaded.object);
+        scene.add(rig.object);
         const ready = renderer.compileAsync(scene, camera);
-        scene.remove(loaded.object);
+        scene.remove(rig.object);
         await ready;
-        if (closed) loaded.dispose();
-        else {
-          rig = loaded;
-          onAgeable(rig.ageable);
+        onAgeable(id, rig.ageable);
+      }
+      // 보던 캐릭터의 움직임이 멎지 않게 텍스처를 나눠 올린다.
+      if (actor)
+        for (const texture of rig.textures()) {
+          await new Promise((done) => setTimeout(done, 16));
+          if (closed) return;
+          renderer.initTexture(texture);
         }
-      })
-      .catch((error) => {
-        console.warn("프린세스 모델 대신 기본 모델을 표시합니다.", error);
-        missing = true;
-        if (!closed) onAgeable(false);
-      })
-      .finally(() => {
-        opening = null;
-        if (closed) return;
-        onLoading(false);
-        // 기다리는 동안 다른 스타일로 옮겼다면 지금 화면을 그대로 둔다.
-        if (settings.styleId !== PRINCESS) return;
-        edited = true;
-        wake();
+      warm.add(rig);
+    } catch (error) {
+      if (closed) return;
+      console.warn("모델 대신 기본 캐릭터를 표시합니다.", style.name, error);
+      rigs.get(id)?.dispose();
+      rigs.delete(id);
+      missing.add(id);
+      onAgeable(id, false);
+    } finally {
+      opening.delete(id);
+    }
+    // 기다리는 동안 다른 스타일로 옮겼다면 지금 화면을 그대로 둔다.
+    if (settings.styleId === id) {
+      onLoading(false);
+      edited = true;
+      wake();
+    } else tidy();
+  }
+
+  // 오래 보지 않은 모델부터 메모리에서 내린다.
+  function tidy() {
+    [...rigs].reverse().forEach(([id, rig], i) => {
+      if (rig === actor || opening.has(id)) return;
+      if (i >= WARM && warm.delete(rig)) rig.release();
+      if (i >= KEPT) {
+        rig.dispose();
+        rigs.delete(id);
+      }
+    });
+  }
+
+  // 화면이 한가할 때 나머지 모델 파일을 미리 받는다. 데이터 절약 중에는 받지 않는다.
+  function prepare() {
+    const { saveData, effectiveType = "4g" } = navigator.connection ?? {};
+    if (prefetching || saveData || effectiveType !== "4g") return;
+    prefetching = true;
+    const idle = window.requestIdleCallback ?? ((run) => setTimeout(run, 500));
+    const rest = styles.filter(({ id, authored }) => authored && id !== shown);
+    const next = () =>
+      idle(async () => {
+        const style = rest.shift();
+        if (!style || closed) return;
+        try {
+          const { prefetch } = await import("./characters/index.js");
+          if (!rigs.has(style.id) && !opening.has(style.id))
+            await prefetch(style.name);
+        } catch {
+          // 고를 때 다시 받는다.
+        }
+        next();
       });
+    setTimeout(next, 4000);
   }
 
   function rebuild() {
     edited = false;
-    const authored = settings.styleId === PRINCESS && !missing;
-    if (authored && !rig) {
-      retire(show(null));
-      open();
+    const style = find(settings.styleId);
+    if (!style.authored || missing.has(style.id)) {
+      onLoading(false);
+      // 새 모델을 그린 뒤 이전 모델을 버려야 컴파일한 셰이더가 재사용된다.
+      const previous = show(sculpt(adapt(settings)));
+      if (previous?.authored) tidy();
+      return previous;
+    }
+    const rig = rigs.get(style.id);
+    if (!warm.has(rig)) {
+      onLoading(actor ? "next" : "first");
+      if (!opening.has(style.id)) open(style);
       return;
     }
-    if (!authored || opening) onLoading(false);
-    if (authored) {
-      rig.apply(settings);
-      if (actor !== rig) retire(show(rig));
-      return;
-    }
-    // 새 모델을 그린 뒤 이전 모델을 버려야 컴파일한 셰이더가 재사용된다.
-    return show(sculpt(adapt(settings)));
+    onLoading(false);
+    rig.apply(settings);
+    if (actor === rig) return;
+    rigs.delete(style.id);
+    rigs.set(style.id, rig);
+    retire(show(rig));
+    tidy();
+    prepare();
   }
+  // 모델 파일로 만든 캐릭터는 tidy가 정리한다.
   function retire(previous) {
-    if (previous && previous === rig) rig.release();
-    else previous?.dispose();
+    if (!previous?.authored) previous?.dispose();
   }
 
   function fit() {
@@ -204,7 +267,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
       view.top = T.MathUtils.lerp(from.top, goal.top, t);
       view.span = T.MathUtils.lerp(from.span, goal.span, t);
       actor.setPixelSize?.(view.span / height / renderer.getPixelRatio());
-      light(actor === rig);
+      light(!!actor.authored);
       camera.top = view.top;
       camera.bottom = view.top - view.span;
       camera.left = (-view.span * width) / height / 2;
@@ -316,23 +379,22 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
       reducedMotion.removeEventListener("change", wake);
       canvas.removeEventListener("webglcontextrestored", wake);
       meter?.dispose();
-      const previous = show(null);
-      if (previous !== rig) previous?.dispose();
-      rig?.dispose();
+      retire(show(null));
+      for (const rig of rigs.values()) rig.dispose();
       renderer.dispose();
       if (window.atelier === viewer) delete window.atelier;
     },
     get state() {
       return {
-        awake: request !== 0 || opening !== null,
-        authored: !!rig && actor === rig,
+        awake: request !== 0 || opening.size > 0,
+        authored: !!actor?.authored && shown === settings.styleId,
         ratio: renderer.getPixelRatio(),
         level: quality.level,
         memory: { ...renderer.info.memory },
         programs: renderer.info.programs.length,
         calls: renderer.info.render.calls,
         frames: renderer.info.render.frame,
-        rig: rig?.inspect(),
+        rig: (actor?.authored ? actor : [...rigs.values()].at(-1))?.inspect(),
         camera,
       };
     },

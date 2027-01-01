@@ -72,19 +72,25 @@ export function createReach({ meshes, nodes, resolve, arms }) {
 
   return {
     // 지금 자세에서 손이 놓인 자리를 기억한다.
-    measure() {
+    // free에 적힌 손은 옷에 매이지 않고 팔을 따라간다.
+    measure(free = {}) {
       const chest =
           resolve("upperChest") ?? resolve("chest") ?? resolve("spine"),
         hips = resolve("hips") ?? chest;
       holds = chest
-        ? arms.map((arm) => {
-            const spot = placeOf(arm.hand.bone, new T.Vector3()),
-              waist = resolve("spine") ?? chest,
-              base =
-                spot.y > placeOf(waist.bone, point).y + 0.05 ? chest : hips;
-            matrix.copy(base.bone.matrixWorld).invert().premultiply(base.world);
-            return { arm, base, spot: spot.applyMatrix4(matrix) };
-          })
+        ? arms
+            .filter(({ side }) => free[side] !== false)
+            .map((arm) => {
+              const spot = placeOf(arm.hand.bone, new T.Vector3()),
+                waist = resolve("spine") ?? chest,
+                base =
+                  spot.y > placeOf(waist.bone, point).y + 0.05 ? chest : hips;
+              matrix
+                .copy(base.bone.matrixWorld)
+                .invert()
+                .premultiply(base.world);
+              return { arm, base, spot: spot.applyMatrix4(matrix) };
+            })
         : [];
       // 맞잡은 두 손은 함께 움직여야 떨어지지 않는다.
       const joined =

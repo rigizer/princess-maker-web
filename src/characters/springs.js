@@ -23,21 +23,40 @@ const groups = {
   },
   // 앞머리는 눈을 가리거나 이마를 파고들지 않을 만큼만 떨린다.
   fringe: { frequency: 2.8, damping: 0.4, limit: 2.5, inward: 0, breeze: 0.01 },
+  // 머리 양옆에서 따로 늘어지는 묶은 머리
+  tail: { frequency: 1.25, damping: 0.34, limit: 11, inward: 1, breeze: 0.035 },
+  // 어깨 앞으로 넘긴 굵은 머리는 무겁게, 조금만 흔들린다.
+  braid: {
+    frequency: 0.95,
+    damping: 0.5,
+    limit: 5,
+    inward: 0.3,
+    breeze: 0.008,
+    facing: [0, 0, 1],
+  },
   ribbon: { frequency: 1.7, damping: 0.3, limit: 16, inward: 1, breeze: 0.06 },
   skirt: { frequency: 1.15, damping: 0.42, limit: 9, inward: 2, breeze: 0.03 },
   sleeve: { frequency: 1.9, damping: 0.45, limit: 9, inward: 3, breeze: 0.03 },
+  cape: {
+    frequency: 0.9,
+    damping: 0.45,
+    limit: 8,
+    inward: 0.3,
+    breeze: 0.02,
+    facing: [0, 0, -1],
+  },
 };
 const MAX_TURN = 7; // rad/s. 빠른 드래그에서 머리가 뒤집히지 않는 한도
 
 // 머리 사슬은 이름에 적힌 부위(hair_back1)에 따라 흔들리는 정도가 다르다.
 const groupOf = (name) => {
-  const [, group, part] = /^(hair|skirt|sleeve)_([a-z]*)/.exec(name) ?? [];
+  const [, group, part] = /^(hair|skirt|sleeve|cape)_([a-z]*)/.exec(name) ?? [];
   return group === "hair" && part in groups ? part : group;
 };
 // outfit은 옷이 몸에 파고들지 않도록 정한 사슬이다. 마디마다 maxAngleDeg를 넘지 않는다.
 export function findChains(bones, config, outfit = []) {
   const given = config?.chains ?? config;
-  const pattern = /^(hair|skirt|sleeve)_/;
+  const pattern = /^(hair|skirt|sleeve|cape)_/;
   const limits = new Map(
     outfit.map(({ bones, maxAngleDeg }) => [bones[0], maxAngleDeg]),
   );
@@ -89,6 +108,7 @@ export function createSprings(chains, describe) {
         ),
         press: Math.tan((group.inward * Math.PI) / 180),
         facing: group.facing,
+        narrow: /^(back|side)$/.test(chain.group),
         breeze: group.breeze,
         phase: (settings.length + 1) * 1.7,
       });
@@ -189,7 +209,7 @@ export function createSprings(chains, describe) {
         const depth = bend.dot(outward);
         if (depth < -s.inward) bend.addScaledVector(outward, -s.inward - depth);
         const size = bend.length(),
-          limit = s.facing ? s.limit * hold : s.limit;
+          limit = s.narrow ? s.limit * hold : s.limit;
         if (size > limit) {
           bend.multiplyScalar(limit / size);
           speed[at] *= brake;
