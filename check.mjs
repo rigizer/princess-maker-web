@@ -86,6 +86,44 @@ try {
   for (let i = 0; i < 12; i++)
     await page.getByLabel("+30°", { exact: true }).click();
   assert.equal(await page.getByTitle("Auto rotate").innerText(), "0°");
+  // Build the redesigned style at both ends of every body range.
+  const broken = await page.evaluate(async () => {
+    const { createPrincess } = await import("/src/model.js");
+    const { fields, preset } = await import("/src/customization.js");
+    const ranges = Object.entries(fields).filter(
+      ([, values]) => typeof values[0] === "number",
+    );
+    const cases = ranges.flatMap(([key, [min, max]]) => [
+      { [key]: min },
+      { [key]: max },
+    ]);
+    cases.push({ arm: 48, hips: 108 }, { arm: 70, hips: 80 });
+    return cases.filter((change) => {
+      let invalid = false;
+      createPrincess({ ...preset(0), ...change }).traverse((mesh) => {
+        for (const name of ["position", "normal"])
+          invalid ||= !!mesh.geometry?.attributes[name]?.array.some(
+            (value) => !Number.isFinite(value),
+          );
+      });
+      return invalid;
+    });
+  });
+  assert.deepEqual(broken, []);
+  // A character saved with the previous default colours keeps them.
+  await page.evaluate(() => {
+    localStorage.princess = JSON.stringify({
+      styleId: 0,
+      dress: "#9b194e",
+      eyes: "#e43569",
+    });
+  });
+  await page.reload();
+  await page.getByText("Outfit", { exact: true }).click();
+  assert.equal(
+    await page.locator('[data-field="dress"] .selected').getAttribute("style"),
+    "background: rgb(155, 25, 78);",
+  );
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {
