@@ -3,12 +3,21 @@ import { batchCostume, ornaments } from "./atelier";
 import * as T from "three";
 import { hairstyle } from "./hairstyle";
 import { costume } from "./costume";
+import { gothicDress } from "./gothicDress";
+import { gothicArms } from "./gothicArms";
+import { gothicHair } from "./gothicHair";
+import { gothicCloth } from "./gothicCloth";
+import { skinMaterial } from "./shading";
 export function createPrincess(p) {
   const root = new T.Group();
   const { skin, eyes } = p,
     gold = "#ffd492";
   const materials = new Map();
+  // The redesigned look is limited to the gothic pilot until it is approved.
+  const pilot = p.styleId === 0;
+  if (pilot) materials.set(skin, skinMaterial({ color: skin }));
   function add(geo, color, x = 0, y = 0, z = 0) {
+    if (color.isMaterial) materials.set(color, color);
     if (!materials.has(color))
       materials.set(
         color,
@@ -86,10 +95,16 @@ export function createPrincess(p) {
   const tools = { gem, loft, add, bead, cord, gold };
   Object.assign(tools, ornaments(p, tools));
   const sizes = { body, waist, hip, chest: 1.176 * body * bust };
-  costume(p, tools, sizes);
-  for (const side of [-1, 1]) arm(p, tools, sizes, side);
+  if (pilot) {
+    tools.cloth = gothicCloth(p.dress);
+    gothicArms(p, tools, sizes, gothicDress(p, tools, sizes));
+  } else {
+    costume(p, tools, sizes);
+    for (const side of [-1, 1]) arm(p, tools, sizes, side);
+  }
   batchCostume(root);
-  hairstyle(p, tools);
+  if (pilot) gothicHair(p, tools);
+  else hairstyle(p, tools);
   return root;
 }
 function interpolate(a, b, c, d, t) {

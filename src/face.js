@@ -1,8 +1,10 @@
 import * as THREE from "three";
+import { skinMaterial } from "./shading";
 
 // Angles map directly to the painted face. A raised nose and a curved jaw
 // keep the same landmarks in place when rotating the camera into profile.
 export function drawFace(settings, { add }) {
+  const pilot = settings.styleId === 0;
   const jaw = (settings.face - 50) * 0.00172;
   const outline = new THREE.CatmullRomCurve3(
     [
@@ -20,17 +22,31 @@ export function drawFace(settings, { add }) {
     false,
     "catmullrom",
   );
-  const geo = new THREE.PlaneGeometry(1, 1, 160, 72);
+  // Move the lower face forwards so the chin stays in line with the lips.
+  const chin = (y) =>
+    pilot ? 0.125 * THREE.MathUtils.smoothstep(y, 1.45, 1.86) : 0;
+  const bump = (a, y, width, height, peak, [above, below]) =>
+    height *
+    Math.exp(
+      -((a / width) ** 2) - ((y - peak) / (y < peak ? above : below)) ** 2,
+    );
+  const rows = pilot ? 128 : 72;
+  const geo = new THREE.PlaneGeometry(1, 1, 160, rows);
   const { position, uv } = geo.attributes;
-  for (let row = 0; row <= 72; row++) {
-    const { x: y, y: radius, z: front } = outline.getPoint(row / 72);
+  for (let row = 0; row <= rows; row++) {
+    const { x: y, y: radius, z: front } = outline.getPoint(row / rows);
     for (let column = 0; column <= 160; column++) {
       const a = Math.PI * 2 * (column / 160 - 0.5);
-      const bridge =
-        0.126 * Math.exp(-((a / 0.121) ** 2) - ((y - 1.392) / 0.12) ** 2);
-      const profile =
-        0.039 * Math.exp(-((a / 0.244) ** 2) - ((y - 1.613) / 0.089) ** 2);
-      const z = front - radius * (1 - Math.cos(a)) * 0.91 + bridge + profile;
+      // Each bump has its own slope above and below its highest point.
+      const relief = pilot
+        ? bump(a, y, 0.115, 0.128, 1.375, [0.17, 0.07]) +
+          bump(a, y, 0.23, 0.036, 1.59, [0.07, 0.04]) +
+          bump(a, y, 0.2, 0.03, 1.665, [0.035, 0.05]) +
+          bump(a, y, 0.34, 0.03, 1.85, [0.1, 0.07]) -
+          bump(a, y, 0.5, 0.022, 1.03, [0.12, 0.12])
+        : bump(a, y, 0.121, 0.126, 1.392, [0.12, 0.12]) +
+          bump(a, y, 0.244, 0.039, 1.613, [0.089, 0.089]);
+      const z = front + chin(y) - radius * (1 - Math.cos(a)) * 0.91 + relief;
       const index = row * 161 + column;
       position.setXYZ(index, radius * Math.sin(a), y, z);
       uv.setXY(index, column / 160, y / 2);
@@ -38,10 +54,10 @@ export function drawFace(settings, { add }) {
   }
   geo.computeVertexNormals();
   const face = add(geo, portrait(settings));
-  face.material = new THREE.MeshBasicMaterial({
-    map: face.material.map,
-    side: THREE.DoubleSide,
-  });
+  const { map } = face.material;
+  face.material = pilot
+    ? skinMaterial({ map })
+    : new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
 }
 
 function portrait({ skin, eyes, age, mood, styleId = 0 }) {
@@ -97,7 +113,15 @@ function portrait({ skin, eyes, age, mood, styleId = 0 }) {
     "#77374042",
   );
   c.fillRect(-570, 100, 1140, 700);
-  fade(-41, 495, 351, 274, "#fff2e575");
+  // A lighter version of the skin keeps deep tones from turning grey.
+  let highlight = "#fff2e575";
+  if (styleId === 0) {
+    const tone = new THREE.Color(skin).multiplyScalar(1.4);
+    const limit = new THREE.Color("#fff2e5");
+    for (const k of ["r", "g", "b"]) tone[k] = Math.min(tone[k], limit[k]);
+    highlight = "#" + tone.getHexString() + "75";
+  }
+  fade(-41, 495, 351, 274, highlight);
   for (const s of [-1, 1]) {
     c.save();
     c.scale(s, 1);
@@ -110,12 +134,21 @@ function portrait({ skin, eyes, age, mood, styleId = 0 }) {
       path("M" + (147 + 13 * i) + " 516l-5 9", "#e567804a", 2);
     oval(183, 511, 4, 2, "#fff3ddbf");
     const arch = styleId === 0 || styleId === 5;
-    path(
-      arch
-        ? "M54 350C76 349 155 317 231 343Q175 329 141 337Q66 360 54 350"
-        : "M52 361Q141 291 238 349Q150 311 63 366Z",
-      "#49232d",
-    );
+    // One raised brow gives the pilot a confident look.
+    if (styleId === 0)
+      path(
+        s === 1
+          ? "M50 352C88 343 150 300 240 331Q176 318 139 327Q74 358 50 352"
+          : "M50 358C84 350 152 318 238 345Q172 334 138 342Q72 366 50 358",
+        "#3b1826",
+      );
+    else
+      path(
+        arch
+          ? "M54 350C76 349 155 317 231 343Q175 329 141 337Q66 360 54 350"
+          : "M52 361Q141 291 238 349Q150 311 63 366Z",
+        "#49232d",
+      );
     path("M68 366Q154 300 235 349", "#80434569", 2);
     // Eyeliner has a different pitch per character.
     c.translate(135, 452);
@@ -201,6 +234,13 @@ function portrait({ skin, eyes, age, mood, styleId = 0 }) {
   if (styleId === 0) oval(246, 511, 4, 4, "#51242f");
   const lipstick = styleId === 0 || styleId === 5;
   fade(0, 649, 106, 35, "#c73a5857");
+  c.save();
+  if (styleId === 0) {
+    // Lift both corners slightly, one more than the other.
+    c.translate(0, 640);
+    c.rotate(-0.035);
+    c.translate(0, -640);
+  }
   path(
     "M-86 638Q-49 641 -17 633Q-7 632 0 636Q14 630 28 635Q64 640 86 638Q47 666 0 666Q-52 664 -86 638",
     ramp(633, 666, lipstick ? "#b32046" : "#d5586b", "#e04760", "#ff9fa0"),
@@ -208,8 +248,11 @@ function portrait({ skin, eyes, age, mood, styleId = 0 }) {
   if (mood) {
     path("M-83 636Q0 653 83 636Q10 697 -83 636", "#782038");
     path("M-54 643Q0 651 54 643Q0 662 -54 643", "#fff6e6");
+  } else if (styleId === 0) {
+    path("M-96 629Q-45 645 0 642Q48 645 99 625Q40 660 -96 629", "#722138");
   } else path("M-92 636Q-37 646 0 641Q43 644 92 636Q20 658 -92 636", "#722138");
   oval(-7, 659, 14, 2, "#ffe7de");
+  c.restore();
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.flipY = false;
