@@ -1,15 +1,15 @@
 """Design data of the body. Blender axes: Z up, facing -Y, character-left = +X. Left side only; the right is mirrored.
 
 PROPORTION SHEET
- shared with the head crown 1.620 | chin 1.365 | head pivot and neck loop | hands at 0.90 | about 6.3 heads: 1.620 / (1.620-1.365 = 0.255) = 6.35
+ shared with the head crown 1.620 | chin 1.365 | head pivot and neck loop | hands at 0.79 | about 6.3 heads: 1.620 / (1.620-1.365 = 0.255) = 6.35
  S = 1.620 stature    crotch 0.475 S | hip line 0.52 S | waist 0.615 S | bust line 0.72 S | shoulder joint 0.764 S | knee 0.27 S (legs a little long for the figure)
- widths by eye        shoulders about 1.05 heads over all | waist about 2/3 of the hips | knee 2/3 of the upper thigh | ankle a bit over half of the calf
+ widths               shoulders about 1.05 heads over all | waist about 2/3 of the hips | knee 2/3 of the upper thigh | ankle a bit over half of the calf
  arms                 segment fractions 0.186 and 0.146 as in PLOS ONE 0310475 (cites Winter 2009), of the stature a realistic figure would have with this chin height.
                       A realistic head is about 0.13 of the stature, so that stature is 1.365 / 0.87 = 1.569 m: upper arm 0.186 x 1.569 = 0.292, forearm 0.146 x 1.569 = 0.229
  feet                 stand in low-heeled shoes: ground is z 0, heel of the foot 26 mm up, ball 7 mm up
 All section tables are in metres."""
 import numpy as np
-S=1.620;CHIN=1.365;WS=.90
+S=1.620;CHIN=1.365;WS=.79
 def unit(v):v=np.asarray(v,float);return v/np.linalg.norm(v)
 NECK=dict(c=(0,.010,1.345),rx=.032,ry=.035);WRIST=dict(rx=.0235*WS,rz=.0185*WS)
 HS=CHIN/.87;UP,FO=.186*HS,.146*HS;A_=UP+FO
@@ -28,10 +28,19 @@ MATURE=TORSO*np.array([1,1.02,1.0,1.02]);MATURE[-3:]=TORSO[-3:]
 T_EXP=2.2
 # arm: fraction along it (0 shoulder, 1 elbow, 2 wrist), radius front-back, radius in the arm plane
 def arm_s(t):return UP*min(t,1)+FO*max(t-1,0)
-ARMR=np.array([(arm_s(t),a,b) for t,a,b in((-.06,.0330,.0320),(.10,.0335,.0325),(.28,.0315,.0308),(.55,.0275,.0275),(.80,.0250,.0252),(1.0,.0240,.0240),(1.20,.0246,.0238),(1.42,.0236,.0222),(1.70,.0214,.0185),(1.88,.0207,.0168),(2.0,WRIST['rx'],WRIST['rz']))])
-# leg: height, radius, centre x, centre y
-LEG=np.array([(.100,.0200,.0405,.0180),(.122,.0196,.0406,.0176),(.155,.0212,.0410,.0168),(.195,.0264,.0416,.0158),(.240,.0345,.0422,.0146),(.285,.0388,.0427,.0120),(.325,.0390,.0431,.0085),(.370,.0362,.0436,.0025),(.405,.0345,.0440,-.0030),
- (.437,.0352,.0443,-.0055),(.475,.0358,.0450,-.0065),(.540,.0412,.0468,-.0060),(.620,.0482,.0500,-.0030),(.700,.0545,.0540,.0012),(.760,.0575,.0565,.0045),(.830,.0580,.0570,.0070)])
+ARMR=np.array([(arm_s(t),a,b) for t,a,b in((-.06,.0335,.0325),(.10,.0345,.0335),(.28,.0332,.0325),(.55,.0300,.0296),(.80,.0268,.0266),(1.0,.0250,.0248),(1.20,.0256,.0250),(1.42,.0248,.0236),(1.70,.0217,.0193),(1.88,.0198,.0163),(2.0,WRIST['rx'],WRIST['rz']))])
+# rest shape of the fingers, degrees: curl towards the palm of the three joints, then the spread of the first (towards the thumb side)
+CURL=dict(Index=(7,11,7,2.5),Middle=(11,14,8,.5),Ring=(15,16,9,-1.),Little=(17,15,9,-3.5),Thumb=(3,6,9,-1))
+FJ=('Proximal','Intermediate','Distal');TJ=('Metacarpal','Proximal','Distal')
+def finger_rest():
+    """left finger bone -> (curl, spread) in degrees baked into the rest pose"""
+    return {'left'+f+j:(c[i],c[3] if i==0 else 0) for f,c in CURL.items() for i,j in enumerate(TJ if f=='Thumb' else FJ)}
+SLIM=(.96,.86)                                            # finger thickness against the hand library, at the knuckle and at the tip
+# leg: height, radius, centre x, centre y. The centre moves as well, so the outline is not a tube: the shin is nearly straight, the calf swells
+# backwards and outwards and is highest at z .325, the knee is the narrow place above it, the ankle is thin.
+LEG=np.array([(.100,.0186,.0405,.0186),(.120,.0176,.0405,.0186),(.145,.0180,.0407,.0180),(.180,.0208,.0412,.0178),(.215,.0258,.0420,.0178),(.250,.0318,.0430,.0168),(.285,.0365,.0438,.0146),(.325,.0384,.0443,.0108),(.360,.0371,.0443,.0062),(.390,.0342,.0440,.0012),
+ (.418,.0320,.0437,-.0030),(.445,.0318,.0438,-.0052),(.475,.0334,.0444,-.0062),(.520,.0378,.0458,-.0062),(.580,.0442,.0484,-.0045),(.640,.0496,.0512,-.0018),(.700,.0540,.0540,.0012),(.760,.0572,.0565,.0045),(.830,.0580,.0570,.0070)])
+HEM=.500                                                   # stand-in skirt hem for the previews; the assembler measures the real one
 # plain opaque under-slip, waist to upper thigh: height, half width, front, back (a simple tube, no body detail)
 UNDER=np.array([(.655,.1120,-.066,.071),(.700,.1140,-.070,.077),(.760,.1165,-.075,.086),(.820,.1175,-.0785,.094),(.870,.1130,-.0790,.090),(.920,.1040,-.0750,.078),(.960,.0960,-.0700,.066),(.992,.0905,-.0670,.060)])
 def cubic(x,X,Y):
@@ -63,7 +72,7 @@ def lower_sdf(P):
     P=np.array(P,float);P[:,0]=np.abs(P[:,0]);x,y,z=P.T;el=lambda c,rr:(np.linalg.norm((P-c)/rr,axis=1)-1)*min(rr)
     r,cx,cy=leg_at(z);f=np.hypot(x-cx,y-cy)-r
     f=smax(f,z-.830,.05);f=smax(f,.082-z,.02)
-    zk=Z_KNEE+.004;f=f-.0026*np.exp(-((z-zk)/.022)**2-((x-.0443)/.020)**2)*ss(.01,-.02,y)                                  # a hint of the kneecap
-    q=P*[.92,1,1];f=smin(f,el((.0405,.030,.060),(.0205,.031,.034)),.024);f=smin(f,cone(q,(.0405*.92,.010,.080),(.0425*.92,-.085,.033),.0178,.0140),.022);f=smin(f,cone(q,(.0405*.92,.026,.047),(.0425*.92,-.086,.0235),.0165,.0140),.020)
-    f=smin(f,el((.0428,-.104,.0215),(.0248,.044,.0140)),.020);f=smax(f,.006-z,.006)
+    zk=Z_KNEE+.004;f=f-.0034*np.exp(-((z-zk)/.020)**2-((x-.0440)/.017)**2)*ss(.01,-.02,y)+.0016*np.exp(-((z-zk+.034)/.013)**2-((x-.0440)/.018)**2)*ss(.01,-.02,y)                                  # a hint of the kneecap
+    q=P*[.92,1,1];f=smin(f,el((.0405,.030,.060),(.0205,.031,.034)),.024);f=smin(f,cone(q,(.0405*.92,.010,.080),(.0425*.92,-.078,.034),.0172,.0140),.022);f=smin(f,cone(q,(.0405*.92,.026,.047),(.0425*.92,-.080,.0235),.0160,.0138),.020)
+    f=smin(f,el((.0428,-.094,.0215),(.0236,.041,.0140)),.020);f=smax(f,.006-z,.006)
     return f

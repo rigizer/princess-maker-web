@@ -4,6 +4,7 @@ import { createViewer } from "./viewer";
 export function Stage({
   settings,
   zoom,
+  shot,
   turntable,
   onTurn,
   loadingText,
@@ -23,7 +24,7 @@ export function Stage({
     return () => viewer.current.dispose();
   }, [turntable, onAgeable]);
   useLayoutEffect(() => viewer.current.setSettings(settings), [settings]);
-  useLayoutEffect(() => viewer.current.setZoom(zoom), [zoom]);
+  useLayoutEffect(() => viewer.current.setCamera(shot, zoom), [shot, zoom]);
   useEffect(() => {
     let auto = turntable.auto;
     return turntable.subscribe(() => {
@@ -33,6 +34,11 @@ export function Stage({
   }, [turntable]);
   return (
     <>
+      <div className="glow">
+        <i />
+        <i />
+        <i />
+      </div>
       <canvas
         ref={canvas}
         aria-busy={loading}
