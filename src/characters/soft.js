@@ -40,12 +40,15 @@ export function setBackdrop(colour, power = 1) {
 // 배경, 눈썹, 앞머리 그림자, 스타킹의 색은 화면의 캐릭터 하나에만 맞춰져 있다. 여러
 // 캐릭터를 오갈 때 지금 값을 기억했다가 되돌리는 함수를 돌려준다.
 export function keepColours() {
-  const shared = [back, faceTint, under, brow],
+  const shared = [back, under, brow],
     colours = shared.map(({ value }) => value.clone()),
-    power = backOn.value;
+    power = backOn.value,
+    // 얼굴의 그늘색을 그대로 가리키므로 값을 옮겨 적지 않고 대상만 바꾼다.
+    tint = faceTint.value;
   return () => {
     shared.forEach(({ value }, i) => value.copy(colours[i]));
     backOn.value = power;
+    faceTint.value = tint;
   };
 }
 export function setPixelSize(metres) {
@@ -147,7 +150,14 @@ const byName = {
   metal: "metal",
 };
 // 머리색에서 그늘색 둘을 만든다. 색상을 지키며 조금 짙고 진해지고 장밋빛으로 살짝 기운다.
-export function hairShade(colour, into = [new T.Color(), new T.Color()]) {
+// lean, lean2: 옅은 그늘과 짙은 그늘이 기우는 색(곱하는 값). keep: 바탕색의 채도를 더하는 정도.
+export function hairShade(
+  colour,
+  into = [new T.Color(), new T.Color()],
+  lean = [0.95, 0.9, 0.915],
+  lean2 = [0.93, 0.885, 0.925],
+  keep = 0.3,
+) {
   const most = Math.max(colour.r, colour.g, colour.b, 0.02),
     pure = [colour.r / most, colour.g / most, colour.b / most];
   const tint = (keep, r, g, b) => [
@@ -155,9 +165,23 @@ export function hairShade(colour, into = [new T.Color(), new T.Color()]) {
     (1 + (pure[1] - 1) * keep) * g,
     (1 + (pure[2] - 1) * keep) * b,
   ];
-  into[0].setRGB(...tint(0.3, 0.95, 0.9, 0.915));
-  into[1].setRGB(...tint(0.2, 0.93, 0.885, 0.925)); // 옅은 그늘에 다시 곱하는 비율
+  into[0].setRGB(...tint(keep, ...lean));
+  into[1].setRGB(...tint(keep === 0.3 ? 0.2 : keep * (2 / 3), ...lean2)); // 옅은 그늘에 다시 곱하는 비율
   return into;
+}
+// 머리색에서 윤기색을 만든다. 색상은 그대로, 더 밝고 조금 더 진하다. 어두운 머리일수록
+// 흰색에서 멀리 둔다. lift: 밝히는 정도, rich: 채도를 올리는 정도.
+export function hairLight(
+  colour,
+  lift = 0.6,
+  rich = 0.25,
+  into = new T.Color(),
+) {
+  const most = Math.max(colour.r, colour.g, colour.b, 0.02),
+    level = most + (1 - most) * lift * (0.45 + 0.55 * most);
+  const one = (v) =>
+    level * (1 - (1 - Math.pow(v / most, 1 + rich)) * (1 - 0.55 * lift * most));
+  return into.setRGB(one(colour.r), one(colour.g), one(colour.b));
 }
 export const kindOf = (m) =>
   m.userData?.soft_kind ?? byName[m.name.replace(/\.\d+$/, "")] ?? "cloth";
@@ -256,7 +280,8 @@ void main() {
 
 const fragmentShader = /* glsl */ `
 #include <common>
-uniform vec3 uColor, uShade, uShade2, uGlow, uLight, uBrow, uBack, uUnder, uCentre, uTip;
+uniform vec3 uColor, uShade, uShade2, uGlow, uLight, uBrow, uBack, uUnder, uCentre, uTip, uLight2;
+uniform vec4 uLustre; // 윤기색의 비중, 둘레의 조각 수, 가장자리의 부드러움, 어두운 머리에서 낮추는 정도
 uniform vec4 uRamp, uRing;
 uniform float uRim, uBackRim, uBackOn, uPale, uGloss, uShine, uCut, uOpacity, uOcc, uDeep, uBias, uFlush, uSheer, uLid, uTips;
 uniform sampler2D uMap, uShadeMap, uRingMap;
@@ -352,7 +377,26 @@ void main() {
       float sheen = exp(-across * across * 0.6) * uRing.z;
       // 어두운 머리에서는 띠가 흰 줄로 뜨지 않도록 머리색 쪽으로 당긴다.
       float bright = max(base.r, max(base.g, base.b));
+      #ifdef SOFT_LUSTRE
+        // 머리색에서 만든 윤기색으로 섞는다(흰 빛을 더하지 않는다). 띠는 둘레를 따라 양끝이
+        // 가늘어지는 초승달 조각으로 끊기고, 조각마다 높이와 길이가 조금씩 다르다.
+        // 띠는 머리를 한 바퀴 도는 하나의 호다. 위 가장자리는 부드럽고 아래 가장자리는
+        // 가닥을 따라 길이와 굵기가 제각각인 가는 줄기로 갈라진다. 좁은 틈이 드물게 난다.
+        float turn = atan(from.x, from.z) * 0.1591549 + 0.5;
+        float a1 = turn * uLustre.y, a2 = turn * uLustre.y * 2.37 + 0.31, a3 = turn * uLustre.y * 0.23 + 0.11;
+        float h1 = fract(sin(floor(a1) * 12.9898 + 4.1) * 43758.5453), h2 = fract(sin(floor(a2) * 78.233 + 1.7) * 43758.5453), h3 = fract(sin(floor(a3) * 39.346 + 9.2) * 43758.5453);
+        float t1 = 1.0 - pow(abs(fract(a1) * 2.0 - 1.0), 1.6), t2 = 1.0 - pow(abs(fract(a2) * 2.0 - 1.0), 1.6);
+        float reachDown = max(h1 * h1 * t1, 0.55 * h2 * t2) * (0.45 + 0.55 * h3);
+        float low = -0.12 - 0.85 * reachDown;
+        float moon = smoothstep(low, low + 0.1 + 0.3 * uLustre.z, across) * (1.0 - smoothstep(0.15, 0.95, across));
+        moon *= 1.0 - step(h3, 0.14) * (1.0 - smoothstep(0.0, 0.45, abs(fract(a3) * 2.0 - 1.0))) * 0.85;
+        shape = mix(shape, moon, step(0.5, uLustre.y));
+        float take = uGloss * seen * (shape + sheen) * mix(1.0, 0.35 + 0.65 * bright, uLustre.w);
+        color = mix(color, max(color, uLight2), clamp(take * uLustre.x, 0.0, 1.0));
+        color += (1.0 - clamp(color, 0.0, 1.0)) * take * (1.0 - uLustre.x) * (0.55 + 0.45 * bright) * mix(pale, vec3(1.0), 0.55 * bright);
+      #else
       color += (1.0 - clamp(color, 0.0, 1.0)) * uGloss * seen * (0.55 + 0.45 * bright) * (shape * mix(pale, vec3(1.0), 0.55 * bright) + sheen * pale);
+      #endif
     #endif
     #ifdef SOFT_SHINE
       float glint = dot(n, normalize(uLight + vec3(0.0, 0.25, 0.9)));
@@ -503,7 +547,12 @@ export function softMaterial(source, options = {}, bind = new T.Matrix4()) {
     Math.min(1, shade2.g / Math.max(shade.g, 0.01)),
     Math.min(1, shade2.b / Math.max(shade.b, 0.01)),
   );
-  if (auto) hairShade(shared.uColor.value, [shade, deeper]);
+  // 피부의 auto는 주황으로 타지 않게 장밋빛으로 기울인다. lean, lean2, keep으로 바꿀 수 있다.
+  const skinny = kind === "skin" || kind === "face";
+  const lean = look.lean ?? (skinny ? [0.95, 0.85, 0.88] : undefined),
+    lean2 = look.lean2 ?? (skinny ? [0.93, 0.84, 0.9] : undefined),
+    keep = look.keep ?? (skinny ? 0.1 : undefined);
+  if (auto) hairShade(shared.uColor.value, [shade, deeper], lean, lean2, keep);
   const tips = look.tip != null && map && !cut && !blend && !look.flat;
   const ramp2 = look.ramp2 ?? [-2, -1.5];
   const surface = new T.ShaderMaterial({
@@ -530,6 +579,8 @@ export function softMaterial(source, options = {}, bind = new T.Matrix4()) {
       ...(tips && { SOFT_TIP: "" }),
       ...(look.flat && { SOFT_FLAT: "" }),
       ...(look.gloss && { SOFT_GLOSS: "" }),
+      ...(look.gloss &&
+        (look.lustre || look.crescents || look.calm) && { SOFT_LUSTRE: "" }),
       ...(look.shine && { SOFT_SHINE: "" }),
       ...(look.flush && { SOFT_FLUSH: "" }),
       ...(look.pale && { SOFT_PALE: "" }),
@@ -543,6 +594,15 @@ export function softMaterial(source, options = {}, bind = new T.Matrix4()) {
       uShade: { value: shade },
       uShade2: { value: deeper },
       uShadeMap: { value: shadeMap },
+      uLight2: { value: hairLight(shared.uColor.value, look.lift, look.rich) },
+      uLustre: {
+        value: new T.Vector4(
+          look.lustre ?? 0,
+          look.crescents ?? 0,
+          look.feather ?? 0.6,
+          look.calm ?? 0,
+        ),
+      },
       uRingMap: { value: look.gloss ? (ringMap ?? defaultBand()) : null },
       uGlow: {
         value: new T.Color(look.glow ?? "#000000").multiplyScalar(
@@ -724,6 +784,7 @@ export function soften(root, options = {}) {
     casts = [],
     overs = [],
     autos = [],
+    lustres = [],
     tipped = [],
     colours = new Map(),
     pending = [];
@@ -765,7 +826,24 @@ export function soften(root, options = {}) {
     if (!colours.has(name)) colours.set(name, []);
     colours.get(name).push(surface.uniforms.uColor.value);
     if (look.cast) pending.push({ mesh, look, shared, bind });
-    if (look.shade === "auto") autos.push(surface.uniforms);
+    if (look.shade === "auto")
+      autos.push({
+        name,
+        u: surface.uniforms,
+        lean: [
+          look.lean ??
+            (kind === "skin" || kind === "face"
+              ? [0.95, 0.85, 0.88]
+              : undefined),
+          look.lean2 ??
+            (kind === "skin" || kind === "face"
+              ? [0.93, 0.84, 0.9]
+              : undefined),
+          look.keep ?? (kind === "skin" || kind === "face" ? 0.1 : undefined),
+        ],
+      });
+    if (surface.defines.SOFT_LUSTRE !== undefined)
+      lustres.push({ u: surface.uniforms.uLight2.value, look });
     if (surface.defines.SOFT_TIP !== undefined)
       tipped.push(surface.uniforms.uTip.value);
     // 눈썹(정점색 B가 0)은 머리카락을 다 그린 뒤 카메라 쪽으로 당겨 한 번 더 옅게 그린다.
@@ -851,7 +929,10 @@ export function soften(root, options = {}) {
       }
       if (name === "hair") {
         const c = new T.Color(colour);
-        for (const u of autos) hairShade(c, [u.uShade.value, u.uShade2.value]);
+        for (const a of autos)
+          if (a.name === "hair")
+            hairShade(c, [a.u.uShade.value, a.u.uShade2.value], ...a.lean);
+        for (const l of lustres) hairLight(c, l.look.lift, l.look.rich, l.u);
         brow.value.set(colour);
         for (const c of colours.get("brow") ?? []) c.set(colour);
       }
@@ -862,6 +943,14 @@ export function soften(root, options = {}) {
         c.set(colour);
         if (name === "iris") lift(c);
       }
+      if (name !== "hair")
+        for (const a of autos)
+          if (a.name === name)
+            hairShade(
+              new T.Color(colour),
+              [a.u.uShade.value, a.u.uShade2.value],
+              ...a.lean,
+            );
     },
     textures() {
       const all = new Set();
