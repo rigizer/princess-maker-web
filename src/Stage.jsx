@@ -1,28 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createViewer } from "./viewer";
 
-export function Stage({
-  settings,
-  zoom,
-  shot,
-  turntable,
-  onTurn,
-  loadingText,
-  onAgeable,
-}) {
+export function Stage({ settings, zoom, shot, turntable, onTurn, t }) {
   const canvas = useRef(),
     viewer = useRef(),
     drag = useRef();
   const [loading, setLoading] = useState(false);
   useLayoutEffect(() => {
-    viewer.current = createViewer(
-      canvas.current,
-      turntable,
-      setLoading,
-      onAgeable,
-    );
+    viewer.current = createViewer(canvas.current, turntable, setLoading);
     return () => viewer.current.dispose();
-  }, [turntable, onAgeable]);
+  }, [turntable]);
   useLayoutEffect(() => viewer.current.setSettings(settings), [settings]);
   useLayoutEffect(() => viewer.current.setCamera(shot, zoom), [shot, zoom]);
   useEffect(() => {
@@ -41,7 +28,7 @@ export function Stage({
       </div>
       <canvas
         ref={canvas}
-        aria-busy={loading}
+        aria-busy={!!loading && loading !== "failed"}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = [e.clientX, turntable.angle];
@@ -53,9 +40,15 @@ export function Stage({
         }}
       />
       {loading && (
-        <div className="loading" role="status">
+        <div
+          className={"loading " + loading}
+          role={loading === "failed" ? "alert" : "status"}
+        >
           <i>✦</i>
-          {loadingText}
+          {loading === "failed" ? t.failed : t.loading}
+          {loading === "failed" && (
+            <button onClick={() => viewer.current.retry()}>{t.retry}</button>
+          )}
         </div>
       )}
     </>

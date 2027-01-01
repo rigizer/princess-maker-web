@@ -1,0 +1,3 @@
+# Part of build_hair.py: spring settings of the chains. The hat belongs to the outfit; the ears are covered, so there are no earrings.
+# limit: degrees per joint in a quick turn; inward: degrees toward the body. sideR hangs beside the hand with the rose, so it moves least.
+SPRINGS = [(f'back{i + 1}', dict(stiffness=.60, drag=.5, gravity=.14, radius=.024, limit=4 if 0 < i < 4 else 3, inward=.2)) for i in range(5)] + [('sideL', dict(stiffness=.75, drag=.5, gravity=.12, radius=.014, limit=3.5, inward=.2)), ('sideR', dict(stiffness=.75, drag=.5, gravity=.12, radius=.014, limit=1, inward=.2))] + [(n_, dict(stiffness=1.8, drag=.6, gravity=.04, radius=.008)) for n_ in ('fringeL', 'fringeC', 'fringeR')]

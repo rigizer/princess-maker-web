@@ -280,6 +280,11 @@ input::-moz-range-thumb {
   outline: 2px solid #ff9abb;
   outline-offset: 3px;
 }
+/* 선택지가 두 개뿐이면 세 개일 때와 같은 간격으로 왼쪽부터 놓는다. */
+.palette:has(> button:nth-child(2):last-child) {
+  justify-content: flex-start;
+  gap: 5%;
+}
 .palette button:not(:empty) {
   border-radius: 14px;
   width: 30%;
@@ -614,7 +619,7 @@ canvas:active {
   border-radius: 50%;
   border-color: #f2c79161;
 }
-.portraits svg {
+.portraits img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
@@ -691,6 +696,39 @@ h2 {
   font-size: 30px;
   font-style: normal;
   animation: twinkle 1.4s ease-in-out infinite alternate;
+}
+/* 보던 캐릭터가 남아 있을 때는 얼굴을 가리지 않는다. 금방 끝나면 나타나지 않는다. */
+.loading:is(.next, .failed) {
+  inset: auto auto 72px 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 16px;
+  background: #2a1128d9;
+  white-space: nowrap;
+  translate: -50%;
+  animation: appear 0.2s 0.3s both;
+}
+.loading.failed {
+  padding: 5px 6px 5px 14px;
+  pointer-events: auto;
+}
+.loading.failed button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 12px;
+}
+.loading.failed i {
+  animation: none;
+}
+.loading:is(.next, .failed) i {
+  font-size: 16px;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes twinkle {
   from {
