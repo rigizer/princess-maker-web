@@ -1,5 +1,6 @@
 import { arm } from "./arms";
-import { batchCostume, ornaments } from "./atelier";
+import { ornaments } from "./atelier";
+import { mergeParts } from "./merge";
 import * as T from "three";
 import { hairstyle } from "./hairstyle";
 import { costume } from "./costume";
@@ -88,8 +89,8 @@ export function createPrincess(p) {
   const sizes = { body, waist, hip, chest: 1.176 * body * bust };
   costume(p, tools, sizes);
   for (const side of [-1, 1]) arm(p, tools, sizes, side);
-  batchCostume(root);
   hairstyle(p, tools);
+  mergeParts(root);
   return root;
 }
 function interpolate(a, b, c, d, t) {

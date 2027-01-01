@@ -1,12 +1,13 @@
 {
   "name": "princess-maker-web",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node check.mjs"
+    "test": "node check.mjs",
+    "bench": "node scripts/bench.mjs"
   },
   "repository": {
     "type": "git",
