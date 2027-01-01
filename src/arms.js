@@ -1,5 +1,6 @@
 import * as T from "three";
 import { sample } from "./atelier";
+import { limb } from "./limb";
 
 // Use cross-sections perpendicular to the arm to keep a rounded elbow as it bends.
 export function arm(p, tools, { body, hip }, side) {
@@ -17,7 +18,7 @@ export function arm(p, tools, { body, hip }, side) {
   const wrist = raised
     ? new T.Vector3(hip + 0.13, 5.58 + 0.31 * reach, 0.67)
     : center(0.39 + reach * 0.16, 7.1 + reach * 0.85, 0.48);
-  const path = new T.CatmullRomCurve3([
+  const points = [
     center(-0.16, 2.82),
     center(0.07, 2.98),
     center(0.21, 3.4),
@@ -31,32 +32,9 @@ export function arm(p, tools, { body, hip }, side) {
       ? center(0.6 + 0.19 * reach, 4.86, 0.18)
       : center(0.49, 5.29 + 0.46 * reach, 0.13),
     wrist,
-  ]);
+  ];
   const profile = [0.335, 0.333, 0.29, 0.251, 0.218, 0.234, 0.139];
-  const frameCache = new Map();
-  function frame(t) {
-    if (!frameCache.has(t)) {
-      const tangent = path.getTangent(t);
-      const right = new T.Vector3(tangent.y, -tangent.x, 0).normalize();
-      frameCache.set(t, {
-        point: path.getPoint(t),
-        right,
-        front: right.clone().cross(tangent),
-      });
-    }
-    return frameCache.get(t);
-  }
-  function section(t, a, delta = 0) {
-    const { point, right, front } = frame(t);
-    const u = t * 6,
-      i = Math.min(5, Math.floor(u));
-    const r = T.MathUtils.lerp(profile[i], profile[i + 1], u - i) + delta;
-    return point
-      .clone()
-      .addScaledVector(right, r * Math.cos(a))
-      .addScaledVector(front, r * Math.sin(a))
-      .toArray();
-  }
+  const { path, section } = limb(points, profile);
   const twopi = Math.PI * 2;
   function sleeve(color, start, stop, padding, steps = 18) {
     fabric(

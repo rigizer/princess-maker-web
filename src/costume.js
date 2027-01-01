@@ -5,13 +5,8 @@ const tau = Math.PI * 2;
 const pearl = "#fff9ef";
 const velvet = "#28152c";
 
-export function costume(p, tools, { body, waist, hip, chest }) {
-  const { skin, dress, styleId: style } = p;
-  const { loft, fabric, cord, bead, gold, rose, bow, jewel } = tools;
-  const covered = style === 2 || style === 5;
-  const trim = [velvet, "#183c44", dress, "#fff0e6", "#fff2db", dress][style];
-  const lining = style === 0 ? "#49162d" : pearl;
-  // One interpolated silhouette anchors the fabric, beadwork and fitted seams.
+// One interpolated silhouette anchors the fabric, beadwork and fitted seams.
+export function silhouette(style, { body, waist, hip, chest }) {
   const flare = [1.16, 0.86, 0.72, 1.31, 1.53, 0.73][style];
   const profile = [
     [1.61, 0.315, 0.317],
@@ -33,7 +28,7 @@ export function costume(p, tools, { body, waist, hip, chest }) {
     [9.2, hip + 0.67 * flare, 1.206],
     [11.52, hip + 1.27 * flare, 1.51],
   ];
-  function shape(y, k) {
+  return function shape(y, k) {
     const i = Math.max(
       0,
       profile.findLastIndex((row) => row[0] <= y),
@@ -54,7 +49,16 @@ export function costume(p, tools, { body, waist, hip, chest }) {
               n +
               t * (m + n - 2 * (x(i + 1) - x(i)))))
     );
-  }
+  };
+}
+
+export function costume(p, tools, { body, waist, hip, chest }) {
+  const { skin, dress, styleId: style } = p;
+  const { loft, fabric, cord, bead, gold, rose, bow, jewel } = tools;
+  const covered = style === 2 || style === 5;
+  const trim = [velvet, "#183c44", dress, "#fff0e6", "#fff2db", dress][style];
+  const lining = style === 0 ? "#49162d" : pearl;
+  const shape = silhouette(style, { body, waist, hip, chest });
   function vertex(a, y, lift = 0) {
     const shoulder = Math.exp(-((y - 2.8) ** 2) / 0.32);
     const tilt = -0.064 * Math.sin(a) * shoulder;
