@@ -14,6 +14,7 @@ const colors = [
   "#745599",
   "#3d699a",
   "#fb86ba",
+  "#fff0c2",
 ];
 export const fields = {
   age: [20, 60, 24],
@@ -41,6 +42,7 @@ export const fields = {
     "#7aa851",
     "#bf721c",
     "#55362c",
+    "#8cc0ff",
   ],
   hair: colors,
   length: [0, 100, 66],
@@ -151,9 +153,9 @@ export const styles = [
       hips: 101,
       arm: 59,
       face: 55,
-      hair: "#f7d595",
+      hair: "#fff0c2",
       dress: "#cccafc",
-      eyes: "#427adb",
+      eyes: "#8cc0ff",
       skin: "#fff0e5",
       length: 80,
     },

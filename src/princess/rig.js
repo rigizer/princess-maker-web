@@ -513,15 +513,14 @@ export function createRig({ scene, config }) {
     object: root,
     ageable,
     apply,
-    // 기본 확대에서 왕관부터 손끝까지를 조작부 위쪽 공간에 맞춘다.
+    // 기본 확대에서 왕관부터 구두까지를 조작부 위쪽 공간에 맞춘다. 확대할 때는
+    // 얼굴까지 다가갈 수 있게 배율을 더 빠르게 키운다.
     frame(zoom, w, h, insets, view) {
       const room = Math.max(40, h - insets.top - insets.bottom),
         ratio = zoom / 6.95;
       const unit =
-        Math.max(
-          ((frame.top - frame.hands) * 1.04) / room,
-          (frame.half * 2.1) / w,
-        ) * ratio;
+        Math.max((frame.top * 1.04) / room, (frame.half * 2.1) / w) *
+        (ratio < 1 ? ratio ** 1.4 : ratio);
       const spare = Math.max(0, room * unit - frame.top * 1.02) / 2;
       view.top = frame.top + spare + insets.top * unit;
       view.span = h * unit;
