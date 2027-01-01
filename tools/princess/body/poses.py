@@ -11,6 +11,7 @@ def frame_quat(fingers,back):
 def build(arm,spec):
     B=arm.data.bones;R={b.name:b.head_local.copy() for b in B};RQ={b.name:b.matrix_local.to_quaternion() for b in B};D={b.name:Quaternion() for b in B};par={b.name:b.parent.name if b.parent else None for b in B}
     for b,vs in spec.get('rot',{}).items():
+        if b not in D:continue                                # hair bones exist only in the assembled armature
         for ax,deg in vs:D[b]=D[b]@Quaternion(V(*ax),math.radians(deg))
     def G(b):
         q=Quaternion()
@@ -52,12 +53,14 @@ def skirt_rest(a,z,gap,elbow=(.12,1,0)):
     """wrist at angle a (from the front) and height z, hand lying along the slope of the skirt, palm towards it"""
     t=math.radians(a);o=(math.sin(t),-math.cos(t));r=skirt_r(z,a)+gap;s=(skirt_r(z-.14,a)-skirt_r(z,a))/.14
     return dict(wrist=(o[0]*r,.008+o[1]*r,z),elbow=elbow,fingers=(o[0]*s,o[1]*s-.10,-1),back=(o[0],o[1],s))
+# the hair hangs straight although the head is tipped
+def hang(a):return {b:[(FY,a)] for b in('hair_back1_1','hair_back2_1','hair_back3_1','hair_back4_1','hair_back5_1','hair_sideL_1','hair_sideR_1','hair_ribbonL_1','hair_ribbonR_1')}
 POSES={
  'default':dict(rot=trunk|{'leftShoulder':[(FY,4)],'rightShoulder':[(FY,-4)]},feet=feet,fingers='relaxed',                 # arms fall beside the skirt
    **{s:dict(**skirt_rest(78,.790,CL+.015)) for s in('left','right')}),
  'idle':dict(rot=trunk|{'hips':[(FZ,-3),(FY,-1.8)],'spine':[(FY,2.4),(FX,-1)],'chest':[(FY,1.5),(FX,1)],'neck':[(FY,-2),(FX,2)],'head':[(FZ,2),(FY,-4.5),(FX,2)],'leftShoulder':[(FY,3)],'rightShoulder':[(FY,-3)]},feet=feet,fingers='relaxed',                    # hands lightly forward over the skirt
    **{s:dict(**skirt_rest(46,.868,CL+.019,(.52,1,-.1))) for s in('left','right')}),
- 'joined':dict(rot=trunk|{'leftShoulder':[(FY,3)],'rightShoulder':[(FY,-3)]},feet=feet,fingers='waist_rest',shift=(0,-.235,.945),   # one hand resting on the other
+ 'joined':dict(rot=trunk|hang(5)|{'hips':[(FZ,-3),(FY,-3)],'spine':[(FY,3.6),(FX,-1)],'chest':[(FY,1.6),(FX,1)],'neck':[(FY,-2.5),(FX,1.5)],'head':[(FZ,3),(FY,-5),(FX,2)],'leftShoulder':[(FY,3)],'rightShoulder':[(FY,-3)]},feet=dict(left=(0,.003,4),right=(.012,-.034,18)),fingers='waist_rest',shift=(0,-.235,.945),   # one hand resting on the other
    **{s:dict(elbow=(.8,.95,-.45)) for s in('left','right')})}
 def apply(arm,name):
     D=build(arm,POSES[name]) if name else {};arm.data.pose_position='POSE'

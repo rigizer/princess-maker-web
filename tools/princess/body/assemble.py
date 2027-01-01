@@ -240,15 +240,15 @@ def kind(n):return n.split('_')[0]
 springs=[dict(name=b.name,kind=kind(b.name),bones=chain(b)) for b in arm.data.bones if kind(b.name) in('hair','skirt','bust') and(not b.parent or kind(b.parent.name)!=kind(b.name))]
 M=json.load(open(ROOT+'/measures.json'));zh=M['joints']['head'][2];HH=round(M['crown']-zh,4)
 def lerp(a,b,t):return a+(b-a)*t
-def heads(g):return lerp(M['crown']/HH,5.8,(18-g)/5) if g<18 else lerp(M['crown']/HH,6.8,(g-18)/12)
+def heads(g):return lerp(5.6,5.1,(18-g)/5) if g<18 else lerp(5.6,6.0,(g-18)/12)   # stylised: fewer heads than the modelled crown/HH
 DH={13:156,14:161,15:165,16:168,17:170}
-FIG=dict(comment='bone scales and age, applied by recipe.mjs; uniform scales only. At age 18, height 172, arm 59 every scale is 1.',ages=[13,30],defaultAge=18,crown=M['crown'],headJointY=zh,headHeight=HH,figurePerCm=round(M['crown']/172,7),spineY=round(arm.data.bones['spine'].head_local.z,4),neckY=round(arm.data.bones['neck'].head_local.z,4),headHeightExponent=.5,armGain=.6,
+FIG=dict(comment='bone scales and age, applied by recipe.mjs; uniform scales only. The head is enlarged from the modelled size to the heads of the table.',ages=[13,30],defaultAge=18,crown=M['crown'],headJointY=zh,headHeight=HH,figurePerCm=round(M['crown']/172,7),spineY=round(arm.data.bones['spine'].head_local.z,4),neckY=round(arm.data.bones['neck'].head_local.z,4),headHeightExponent=.5,armGain=.6,
  table={str(g):dict(heads=round(heads(g),3),defaultHeight=DH.get(g,172),age_young=round(max(0,(18-g)/5),4),age_mature=round(max(0,(g-18)/12),4),arm=round(lerp(1,.98,(18-g)/5) if g<18 else lerp(1,1.02,(g-18)/12),4),spine=round(1-.07*(max(0,g-18)/12)**1.6,4),neck=round(1+.07*(max(0,g-18)/12)**1.6,4),shapeSliders=g>=18) for g in range(13,31)})
 cfg=dict(version=4,colours=dict(skin='#fff0e8',skin_face='#fff0e8',gown_main='#CCCAFC')|{k:v for k,v in OJ.get('colours',{}).items() if k in('gown_main','gown_trim')},height=M['crown'],defaults=dict(age=18,height=172,build=62,bust=95,waist=69,hips=101,arm=59,face=55,length=80),
  morphMap={k:dict(min=[a,k+'_min'],rest=r,max=[b,k+'_max']) for k,a,r,b in(('build',0,62,100),('bust',78,95,102),('waist',54,69,82),('hips',80,101,108))}|{'face':dict(min=[0,'jaw_min'],rest=55,max=[100,'jaw_max']),'length':dict(min=[0,'hair_short'],rest=80,max=[100,'hair_long'])},
  expressions=dict(normal={},wink=dict(blink_L=1,smile=.5),smile=dict(joy=1),blink=dict(blink_L=1,blink_R=1)),
  figure=FIG,
- vertexColor=dict(attribute='COLOR_0',channels='R line width, G light, B gloss',meshes=[o.name for o in final if len(o.data.color_attributes)]),springs=springs,poses={},recommendedPose='idle',meshes=exp['meshes'])
+ vertexColor=dict(attribute='COLOR_0',channels='R line width, G light, B gloss',meshes=[o.name for o in final if len(o.data.color_attributes)]),springs=springs,poses={},recommendedPose='joined',meshes=exp['meshes'])
 for t in SRC:cfg[t]=side_json(t)
 json.dump(dict(cfg=cfg,delta=delta,expect=exp,warn=warn,skin=cfg_skin),open(ROOT+'/.assemble.json','w'))
 r=subprocess.run(['node',ROOT+'/pack.mjs',raw,OUT+'.glb',ROOT+'/.assemble.json',OUT+'.json']+(['--no-compress'] if '--no-compress' in ARGS else []),capture_output=True,text=True);print(r.stdout,r.stderr[-3000:])

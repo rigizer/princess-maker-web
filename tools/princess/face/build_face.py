@@ -477,6 +477,7 @@ def paint_iris(N=1024):
     mix((.24,.20,.36),.80*ss(.05,.90,Y))
     pr=np.hypot(X/.27,(Y-.02)/.31);mix((.19,.17,.30),.80*(1-ss(.82,1.10,pr)));mix((.30,.28,.40),.45*np.exp(-((pr-1.12)/.28)**2))
     mix((.26,.23,.38),.85*ss(.86,.97,r)*lerp(.65,1,ss(-.6,.3,Y)))
+    I*=(lerp(1.22,.52,ss(-.30,.55,Y))*lerp(1,.42,ss(.80,.95,r)))[...,None]   # deep under the lid, bright below, dark rim
     Image.fromarray((np.clip(I,0,1)*255+.5).astype('uint8')).filter(ImageFilter.GaussianBlur(1.2)).save(W+'/iris_tex.jpg',quality=93,subsampling=0)
 def paint_atlas():
     A=np.zeros((AT,AT,4))

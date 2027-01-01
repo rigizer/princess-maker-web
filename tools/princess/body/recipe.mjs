@@ -9,7 +9,7 @@ export function figure(cfg, { age, height, arm } = {}) {
   const headWorld = head / f.headHeight, sp = row.spine ?? 1, nk = row.neck ?? 1;
   // spine and neck scales shift length from the trunk to the legs and neck at mature ages
   const headJoint = f.spineY + (f.neckY - f.spineY + (f.headJointY - f.neckY) * nk) * sp, root = (full - head) / headJoint;
-  const limb = (1 + (((arm ?? cfg.defaults.arm) - 59) / 59) * f.armGain) * row.arm / sp, hand = Math.sqrt(root * headWorld);
+  const limb = (1 + (((arm ?? cfg.defaults.arm) - 59) / 59) * f.armGain) * row.arm / sp, hand = (full / f.crown) ** f.headHeightExponent; // hands follow the height, not the enlarged head
   return {
     scales: { root, spine: sp, neck: nk, head: headWorld / (root * sp * nk), leftUpperArm: limb, rightUpperArm: limb, leftHand: hand / (limb * root * sp), rightHand: hand / (limb * root * sp) },
     morphs: { age_young: row.age_young, age_mature: row.age_mature }, shapeSliders: row.shapeSliders, figureHeight: full, heads: full / head,

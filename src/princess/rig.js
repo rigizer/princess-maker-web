@@ -24,8 +24,10 @@ const expressions = {
   closes: ["joy"],
 };
 const sides = { left: 1, right: -1 };
-// 나이별 등신. 모델 파일은 18세 비율로 만든다.
-const heads = { 13: 5.8, 18: 6.35, 30: 6.8 };
+// 나이별 등신. 모델 파일의 표가 없을 때 쓴다.
+const heads = { 13: 5.1, 18: 5.6, 30: 6 };
+// 0도에서도 몸을 살짝 돌려 세운다.
+const TURN = T.MathUtils.degToRad(-17);
 
 // 기본값에서 0, 슬라이더 양 끝에서 -1과 1이 된다.
 export function signed(key, value) {
@@ -218,7 +220,7 @@ export function createRig({ scene, config }) {
     node.updateMatrix();
     node.updateWorldMatrix(false, true);
   }
-  function place({ upper, lower, hand }, target) {
+  function place({ upper, lower, hand, sign }, target, flare) {
     upper.bone.getWorldPosition(shoulder);
     lower.bone.getWorldPosition(elbow);
     hand.bone.getWorldPosition(wrist);
@@ -236,6 +238,8 @@ export function createRig({ scene, config }) {
       (first * first - second * second + distance * distance) / (2 * distance);
     side.subVectors(elbow, shoulder);
     side.addScaledVector(axis, -side.dot(axis)).normalize();
+    // 팔꿈치를 바깥으로 벌려 치마에서 떼어 놓는다.
+    side.applyAxisAngle(axis, sign * flare);
     const bent = new T.Vector3()
       .copy(axis)
       .multiplyScalar(along)
@@ -331,7 +335,7 @@ export function createRig({ scene, config }) {
     if (node !== root && !moving.has(node)) node.matrixAutoUpdate = false;
   });
 
-  const frame = { top: 0, hands: 0, half: 0 };
+  const frame = { top: 0, chin: 0, hands: 0, half: 0 };
   const wanted = { smile: 0, joy: 0, blink_L: 0, blink_R: 0 },
     actual = { ...wanted },
     moods = { ...expressions, ...config.expressions };
@@ -347,7 +351,9 @@ export function createRig({ scene, config }) {
   const figure = config.figure ?? {},
     base = figure.crown ?? config.height ?? 1.72,
     natural = figure.figurePerCm ? base / figure.figurePerCm / 100 : base,
-    headGrowth = figure.headHeightExponent ?? 0.3;
+    headGrowth = figure.headHeightExponent ?? 0.3,
+    // 모델 파일의 머리가 차지하는 비율. 표의 등신에 맞춰 머리를 키운다.
+    built = figure.headHeight ? base / figure.headHeight : 6.35;
   const ageable = morphs.has("age_young") && morphs.has("age_mature"),
     column = (key) =>
       figure.table &&
@@ -388,7 +394,7 @@ export function createRig({ scene, config }) {
       headScale =
         (suggested / base) *
         (height / suggested) ** headGrowth *
-        (ageable ? ratio[18] / atAge(ratio, age) : 1);
+        (ageable ? built / atAge(ratio, age) : 1);
     // 나이가 들수록 몸통이 짧아지고 목이 길어진 만큼 머리 관절의 높이도 달라진다.
     const shifts = ageable && "spineY" in figure,
       trunk = shifts ? atAge(trunks, age) : 1,
@@ -433,16 +439,25 @@ export function createRig({ scene, config }) {
       // 허리둘레가 달라지면 손도 옷 표면을 따라 앞뒤로 움직인다.
       const push =
         (signed("waist", settings.waist) + signed("build", settings.build)) *
-        0.014;
+          0.007 -
+        0.026;
+      // 몸통이 짧거나 품이 크거나 팔이 길면 팔꿈치를 더 벌린다.
+      const flare = Math.min(
+        0.32,
+        0.05 +
+          3 * (1 - trunk) +
+          0.1 * Math.max(0, signed("waist", settings.waist)) +
+          0.1 * Math.max(0, signed("build", settings.build)) +
+          0.15 * Math.max(0, signed("arm", settings.arm)),
+      );
       for (const arm of Object.values(arms)) {
         b.copy(arm.touch).multiplyScalar(body);
         b.z += push * body;
-        place(arm, b);
+        place(arm, b, flare);
       }
     }
-    frame.top =
-      bone("head").getWorldPosition(a).y +
-      (bounds.max.y - rest.head) * headScale;
+    frame.chin = bone("head").getWorldPosition(a).y;
+    frame.top = frame.chin + (bounds.max.y - rest.head) * headScale;
     frame.hands = Infinity;
     frame.half = 0;
     for (const { hand, lower } of Object.values(arms)) {
@@ -513,19 +528,33 @@ export function createRig({ scene, config }) {
     object: root,
     ageable,
     apply,
-    // 기본 확대에서 왕관부터 구두까지를 조작부 위쪽 공간에 맞춘다. 확대할 때는
-    // 얼굴까지 다가갈 수 있게 배율을 더 빠르게 키운다.
-    frame(zoom, w, h, insets, view) {
+    // 조작부 위쪽 공간에 near는 치마까지, bust는 얼굴과 가슴 위쪽을, full은 왕관부터
+    // 구두까지를 담는다. 어느 구도에서든 끝까지 확대하면 얼굴이, 끝까지 축소하면
+    // 전신이 보인다.
+    frame(zoom, w, h, insets, view, shot) {
       const room = Math.max(40, h - insets.top - insets.bottom),
-        ratio = zoom / 6.95;
+        wide = (frame.half * 2.1) / w,
+        head = frame.top - frame.chin,
+        full = Math.max((frame.top * 1.04) / room, wide),
+        start = {
+          full,
+          near: Math.max((frame.top * 0.6) / room, wide),
+          bust: Math.max(head * 1.75, (head * 1.3 * room) / w) / room,
+        }[shot],
+        ratio = Math.log(zoom / 6.95);
       const unit =
-        Math.max((frame.top * 1.04) / room, (frame.half * 2.1) / w) *
-        (ratio < 1 ? ratio ** 1.4 : ratio);
+        start *
+        Math.exp(
+          ratio < 0
+            ? (ratio * Math.log((head * 1.15) / room / start)) /
+                Math.log(3 / 6.95)
+            : ratio * Math.max(1, Math.log(full / start) / Math.log(16 / 6.95)),
+        );
       const spare = Math.max(0, room * unit - frame.top * 1.02) / 2;
       view.top = frame.top + spare + insets.top * unit;
       view.span = h * unit;
-      setPixelSize(unit / view.pixels);
     },
+    setPixelSize,
     setOutline(on) {
       for (const line of look.lines) line.visible = on;
     },
@@ -538,8 +567,8 @@ export function createRig({ scene, config }) {
       let turned = angle - lastTurn;
       lastTurn = angle;
       turned = ((((turned + 180) % 360) + 360) % 360) - 180;
-      root.rotation.y = T.MathUtils.degToRad(angle);
-      turnLight(root.rotation.y);
+      root.rotation.y = T.MathUtils.degToRad(angle) + TURN;
+      turnLight(root.rotation.y - TURN);
       if (still) {
         face(dt, 0);
         breathe();
