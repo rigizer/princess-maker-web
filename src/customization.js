@@ -242,7 +242,9 @@ export function randomize(ageable = true) {
   }
   return result;
 }
+// 저장본이 없으면 프린세스로 시작한다.
 export function restore(snapshot) {
+  if (!snapshot) return preset(4);
   try {
     const saved = JSON.parse(snapshot);
     const result = preset(saved?.styleId);

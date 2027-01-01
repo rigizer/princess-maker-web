@@ -38,6 +38,9 @@ try {
       .locator('[data-style-id][aria-pressed="true"]')
       .getAttribute("data-style-id");
   assert.equal(await page.locator("[data-style-id]").count(), 6);
+  // 저장본이 없으면 프린세스로 시작한다.
+  assert.equal(await selected(), "4");
+  await portrait(0).click();
   for (const [width, height] of [
     [390, 844],
     [820, 1180],
@@ -596,6 +599,8 @@ async function checkAge(browser, url, errors) {
   await visit({ styleId: 1, age: 15 }, 1);
   assert.deepEqual(await limits(), ["20", "60"]);
   assert.equal(await value("Age"), 31);
+  // 스타일 번호가 없던 예전 저장본은 고딕 로맨틱으로 연다.
+  await visit({ age: 24, height: 166 }, 0);
 
   await visit({ styleId: 4 });
   assert.deepEqual(await limits(), ["13", "30"]);
