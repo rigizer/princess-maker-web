@@ -101,6 +101,7 @@ try {
   assert.equal(await page.getByTitle("Auto rotate").innerText(), "0°");
   await checkLoop(page, portrait);
   await checkPrincess(browser, url, errors);
+  await checkAge(browser, url, errors);
   await checkJoinedHands(browser, url);
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
@@ -470,6 +471,172 @@ async function checkPrincess(browser, url, errors) {
   await page.waitForFunction(() =>
     /fps[\s\S]*draws/.test(document.querySelector(".meter")?.textContent),
   );
+  await context.close();
+}
+
+// 나이는 프린세스 모델이 지원할 때만 13~30세로 고를 수 있다.
+async function checkAge(browser, url, errors) {
+  const context = await browser.newContext({
+    viewport: { width: 1366, height: 800 },
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await routeStandIn(page);
+  await page.addInitScript(() => (localStorage.lang = "en"));
+  const visit = async (saved, style = 4) => {
+    await page.goto(url + "?debug=1&quality=0");
+    await page.evaluate(
+      (value) => (localStorage.princess = JSON.stringify(value)),
+      saved,
+    );
+    await page.reload();
+    await page
+      .locator(`[data-style-id="${style}"][aria-pressed="true"]`)
+      .waitFor();
+    if (style === 4)
+      await page.waitForFunction(() => window.atelier?.state.authored);
+    await settle();
+  };
+  const settle = () => page.waitForTimeout(250);
+  const slider = (label) => page.getByLabel(label, { exact: true });
+  const value = async (label) => +(await slider(label).inputValue());
+  const limits = async () => [
+    await slider("Age").getAttribute("min"),
+    await slider("Age").getAttribute("max"),
+  ];
+  const press = async (label, ...keys) => {
+    for (const key of keys) await slider(label).press(key);
+    await settle();
+  };
+  const look = () =>
+    page.evaluate(() => {
+      const { rig, camera, memory, programs } = window.atelier.state;
+      const head = rig.bones.get("head").matrixWorld.elements,
+        scale = Math.hypot(head[0], head[1], head[2]),
+        canvas = document.querySelector("canvas").getBoundingClientRect(),
+        dock = document.querySelector(".dock").getBoundingClientRect();
+      const row = (y) =>
+        canvas.top +
+        ((camera.top - y) / (camera.top - camera.bottom)) * canvas.height;
+      const stature = head[13] + (1.72 - 1.49) * scale;
+      return {
+        morphs: Object.fromEntries(
+          ["age_young", "age_mature", "bust_min", "hips_max"].map((name) => [
+            name,
+            rig.morph(name),
+          ]),
+        ),
+        stature,
+        heads: (6.35 / 1.72) * (stature / scale),
+        top: row(rig.frame.top) - canvas.top,
+        hands: dock.top - row(rig.frame.hands),
+        resources: [memory.geometries, memory.textures, programs].join(),
+      };
+    });
+
+  // 다른 스타일은 눈 모양을 바꾸는 20~60세 슬라이더를 그대로 쓴다.
+  await visit({ styleId: 1, age: 15 }, 1);
+  assert.deepEqual(await limits(), ["20", "60"]);
+  assert.equal(await value("Age"), 31);
+
+  await visit({ styleId: 4 });
+  assert.deepEqual(await limits(), ["13", "30"]);
+  assert.equal(await value("Age"), 18);
+  const first = await look();
+  for (const [key, age, height, heads, young, mature] of [
+    ["Home", 13, 156, 5.8, 1, 0],
+    ["End", 30, 172, 6.8, 0, 1],
+  ]) {
+    await press("Age", key);
+    assert.equal(await value("Age"), age);
+    assert.equal(await value("Height"), height, "추천 키를 따라간다");
+    const view = await look();
+    assert(Math.abs(view.stature - height / 100) < 0.004, `${view.stature} m`);
+    assert(Math.abs(view.heads - heads) < 0.05, `${view.heads}등신`);
+    assert.equal(view.morphs.age_young, young);
+    assert.equal(view.morphs.age_mature, mature);
+    assert.equal(view.resources, first.resources, "모델을 다시 만들지 않는다");
+  }
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1366, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const key of ["Home", "End"]) {
+      await press("Age", key);
+      const view = await look();
+      assert(
+        view.top > 0 && view.hands > 0,
+        `${key} ${width}x${height} ${JSON.stringify(view)}`,
+      );
+    }
+  }
+
+  // 18세 미만에서는 가슴과 엉덩이가 숨고 중립이 되며, 18세부터 값이 돌아온다.
+  await page.getByText("Reset", { exact: true }).click();
+  await press("Bust", "Home");
+  await press("Hips", "End");
+  await press("Height", "ArrowRight");
+  const shaped = (await look()).morphs;
+  assert.equal(shaped.bust_min, 1);
+  assert.equal(shaped.hips_max, 1);
+  await press("Age", "ArrowLeft");
+  assert.equal(await value("Age"), 17);
+  for (const label of ["Bust", "Hips"])
+    assert.equal(await slider(label).count(), 0);
+  const neutral = (await look()).morphs;
+  assert.equal(neutral.bust_min, 0);
+  assert.equal(neutral.hips_max, 0);
+  // 키를 직접 정한 뒤에는 나이를 바꿔도 그대로다. 저장했다 열어도 같다.
+  await page.getByText("Save", { exact: true }).click();
+  await page.reload();
+  await page.waitForFunction(() => window.atelier?.state.authored);
+  await settle();
+  assert.equal(await value("Age"), 17);
+  await press("Age", "Home", "End");
+  assert.equal(await value("Height"), 173);
+  assert.equal(await value("Bust"), 78);
+  assert.equal(await value("Hips"), 108);
+  assert.equal((await look()).morphs.hips_max, 1);
+
+  // 나이와 표정이 겹칠 때 쓰는 보정 모프는 두 값의 곱이다.
+  await visit({ styleId: 4, age: 14, mood: 1 });
+  const [both, young, closed] = await page.evaluate(() =>
+    ["age_young__blink_L", "age_young", "blink_L"].map((name) =>
+      window.atelier.state.rig.morph(name),
+    ),
+  );
+  assert(closed > 0.99 && Math.abs(both - young * closed) < 1e-6, both);
+  assert(Math.abs(both - 0.8) < 0.01);
+
+  await visit({ styleId: 4, age: 15, height: 165, ownHeight: false });
+  await press("Age", "Home");
+  assert.equal(await value("Height"), 156, "저장한 뒤에도 추천 키를 따라간다");
+
+  // 예전 저장값과 잘못된 값
+  for (const [age, height, wanted, later] of [
+    [27, 172, 27, 156],
+    [45, 181, 30, 181],
+    [12, 172, 18, 156],
+    ["17", 172, 18, 156],
+  ]) {
+    await visit({ styleId: 4, age, height });
+    assert.equal(await value("Age"), wanted);
+    assert.equal(await value("Height"), height);
+    await press("Age", "Home");
+    assert.equal(await value("Height"), later);
+  }
+
+  // 모델 파일이 없으면 나이를 숨기고 어린 나이의 체형도 강조하지 않는다.
+  await page.unroute("**/models/princess.json");
+  await page.route("**/models/**", (route) => route.fulfill({ status: 404 }));
+  await page.reload();
+  await page.locator('[data-style-id="4"]').click();
+  await slider("Age").waitFor({ state: "detached" });
+  await page.locator('[data-style-id="1"]').click();
+  assert.deepEqual(await limits(), ["20", "60"]);
   await context.close();
 }
 
