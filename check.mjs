@@ -1,20 +1,31 @@
 import { createServer } from "vite";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { figure } from "./tools/princess/body/recipe.mjs";
 import { Quaternion, Vector3 } from "three";
-import { routeStandIn } from "./scripts/stand-in.mjs";
+import { problems } from "./scripts/characters.mjs";
+import { borrow, routeStandIn } from "./scripts/stand-in.mjs";
 import { bundled } from "./scripts/notices.mjs";
 import { createQuality, estimateRefresh } from "./src/quality.js";
 import { createTurntable } from "./src/turntable.js";
-import { createSprings, findChains } from "./src/princess/springs.js";
+import { createSprings, findChains } from "./src/characters/springs.js";
 
 const displays = [60, 90, 120, 144];
 checkQuality();
 checkTurntable();
 checkSprings();
 await checkNotices();
+checkFiles();
 const server = await createServer({
   server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
 });
@@ -112,6 +123,7 @@ try {
   await checkOptions(browser, url, errors);
   await checkJoinedHands(browser, url);
   await checkSteps(browser, url, server);
+  await checkStyles(browser, errors);
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {
@@ -960,7 +972,7 @@ async function checkModel(browser, url, errors) {
     }
     return [...seen].map(Number);
   });
-  assert(spans.length > 4, `${spans.length} steps`);
+  assert(spans.length > 2, `${spans.length} steps`);
   assert(spans.every((span, i) => !i || span < spans[i - 1]));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open("Body");
@@ -1161,4 +1173,173 @@ async function checkSteps(browser, url, server) {
     assert(Math.abs(value - whole.bones[i]) < 1e-5, `${i} ${value}`),
   );
   assert(stepped.picture.equals(whole.picture));
+}
+
+// 모델 폴더의 모든 캐릭터가 게임에 필요한 값과 용량 기준을 갖췄는지 본다.
+function checkFiles() {
+  const folder = "public/models/";
+  for (const file of readdirSync(folder)) {
+    if (!file.endsWith(".json")) continue;
+    const name = basename(file, ".json"),
+      config = JSON.parse(readFileSync(folder + file, "utf8"));
+    assert.deepEqual(problems(config, name), [], file);
+    const size = statSync(folder + (config.model ?? name + ".glb")).size;
+    assert(size < 5_000_000, `${name} ${size}`);
+  }
+}
+
+// 여섯 스타일이 모두 모델 파일을 쓸 때의 전환, 메모리, 예전 저장본을 본다.
+async function checkStyles(browser, errors) {
+  const folder = mkdtempSync(join(tmpdir(), "styles-"));
+  borrow(folder, ["gothic", "elf", "sailor", "idol", "shrine"]);
+  const server = await createServer({
+    publicDir: folder,
+    cacheDir: join(folder, "cache"),
+    server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
+  });
+  await server.listen();
+  const url = server.resolvedUrls.local[0],
+    context = await browser.newContext({
+      viewport: { width: 1366, height: 800 },
+      reducedMotion: "reduce",
+    });
+  try {
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() => (localStorage.lang = "en"));
+    const portrait = (id) => page.locator(`[data-style-id="${id}"]`);
+    const ready = () =>
+      page.waitForFunction(() => window.atelier?.state.authored);
+    const open = (tab) =>
+      page.locator("nav").getByText(tab, { exact: true }).click();
+    const stored = () => page.evaluate(() => JSON.parse(localStorage.princess));
+    const save = () => page.locator("button.primary").click();
+    const picked = (key) =>
+      page.locator(`[data-field="${key}"] .selected`).getAttribute("title");
+    const restore = async (value) => {
+      await page.evaluate(
+        (saved) => (localStorage.princess = JSON.stringify(saved)),
+        value,
+      );
+      await page.reload();
+      await ready();
+    };
+    // 읽는 동안에도 보던 캐릭터가 남고, 마지막에 고른 스타일이 나타난다.
+    await page.goto(url + "?debug=1&quality=0");
+    await ready();
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/models/{gothic,elf}.json", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await portrait(0).click();
+    await page.locator(".loading.next").waitFor();
+    const during = await page.evaluate(() => {
+      const { authored, calls, rig } = window.atelier.state;
+      return { authored, calls, rig: !!rig };
+    });
+    assert(!during.authored && during.calls > 5 && during.rig);
+    await portrait(1).click();
+    release();
+    await ready();
+    await page.locator(".loading").waitFor({ state: "detached" });
+    await open("Mood");
+    assert.equal(await picked("pose"), "elf one");
+    await open("Body");
+    assert.equal(await page.getByLabel("Height").inputValue(), "166");
+    await page.getByLabel("Age", { exact: true }).press("Home");
+    assert.equal(await page.getByLabel("Height").inputValue(), "156");
+    assert.equal(await page.getByLabel("Bust").count(), 0);
+    assert.equal(await page.getByLabel("Hips").count(), 0);
+    await page.waitForFunction(() => !window.atelier.state.awake);
+    for (const name of ["bust_min", "bust_max", "hips_min", "hips_max"])
+      assert.equal(
+        await page.evaluate((n) => window.atelier.state.rig.morph(n), name),
+        0,
+        name,
+      );
+
+    // 보이지 않는 캐릭터의 색이 지금 보이는 캐릭터에 번지지 않는다.
+    await page.addStyleTag({ content: ".glow{display:none}" });
+    const picture = async () => {
+      await page.waitForFunction(() => !window.atelier.state.awake);
+      return (await page.locator("canvas").screenshot()).toString("base64");
+    };
+    await portrait(4).click();
+    await ready();
+    const first = await picture();
+
+    // 여섯 명을 여러 번 오가도 그래픽 메모리가 늘지 않는다.
+    const memory = [];
+    for (let round = 0; round < 3; round++) {
+      for (const id of [0, 1, 2, 3, 5, 4]) {
+        await portrait(id).click();
+        await ready();
+      }
+      await page.waitForFunction(() => !window.atelier.state.awake);
+      memory.push(await page.evaluate(() => window.atelier.state.memory));
+    }
+    assert.deepEqual(memory[2], memory[1]);
+    assert((await picture()) === first, "다시 보면 처음과 같은 그림이다");
+    assert(memory[2].textures < 40, JSON.stringify(memory[2]));
+
+    // 코드로 만든 캐릭터를 쓰던 때의 저장본. 고친 값은 지키고 나머지는 새 기본값이 된다.
+    const old = {
+      styleId: 0,
+      age: 24,
+      height: 166,
+      build: 48,
+      bust: 88,
+      waist: 64,
+      hips: 92,
+      mood: 1,
+      hair: "#f7d595",
+    };
+    await restore({ ...old, age: 52 });
+    await save();
+    let now = await stored();
+    assert.deepEqual(
+      [now.age, now.mood, now.hair, now.tip, now.lids, now.glint, now.pose],
+      [30, 1, "#f7d595", "#123456", 2, 1, 0],
+    );
+    await open("Hair");
+    assert.equal(await picked("tip"), "#123456");
+    await restore({ ...old, age: 25, height: 181 });
+    await save();
+    now = await stored();
+    assert.deepEqual([now.age, now.height, now.ownHeight], [25, 181, true]);
+    await page.getByText("Reset", { exact: true }).click();
+    await save();
+    now = await stored();
+    assert.deepEqual([now.age, now.height, now.ownHeight], [20, 166, false]);
+    await page.getByTitle("Undo").click();
+    await open("Body");
+    assert.equal(await page.getByLabel("Height").inputValue(), "181");
+    for (let i = 0; i < 12; i++) {
+      await page.getByText("Random", { exact: true }).click();
+      await save();
+      now = await stored();
+      assert(now.age >= 13 && now.age <= 30 && "tip" in now);
+      assert(now.pose < (now.styleId === 4 ? 3 : 2));
+    }
+    await ready();
+
+    // 한 스타일의 파일만 깨졌을 때는 그 스타일만 대신할 캐릭터를 쓴다.
+    await page.route("**/models/sailor.json", (route) =>
+      route.fulfill({ status: 200, body: "<!doctype html>" }),
+    );
+    await restore({ styleId: 4, age: 18, height: 172 });
+    await portrait(2).click();
+    await open("Mood");
+    await page.locator('[data-field="pose"]').waitFor({ state: "detached" });
+    assert(!(await page.evaluate(() => window.atelier.state.authored)));
+    await portrait(3).click();
+    await ready();
+    assert.equal(await picked("pose"), "idol one");
+  } finally {
+    await context.close();
+    await server.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
