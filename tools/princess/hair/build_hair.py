@@ -122,10 +122,10 @@ def soft_over(need, w_=.008): return w_ * np.log1p(np.exp(np.clip(need / w_, -30
 def clear_back(p, margin):
     """push backwards so the point stays `margin` behind the outfit's rearmost surface (table in clearance.json)"""
     q = st(np.clip(p[..., 2], _gz[0], _gz[-1]), np.clip(np.abs(p[..., 0]), 0, _gx[-1])); need = yback(q).reshape(p.shape[:-1]) + margin - p[..., 1]
-    return p + st(0, soft_over(need) * ss(1.40, 1.30, p[..., 2]), 0)
+    return p + st(0, soft_over(need) * ss(1.45, 1.37, p[..., 2]), 0)
 def clear_front(p, margin):
     q = st(np.clip(p[..., 2], _gz[0], _gz[-1]), np.clip(np.abs(p[..., 0]), 0, _gx[-1])); need = p[..., 1] - (yfront(q).reshape(p.shape[:-1]) - margin)
-    return p - st(0, soft_over(need) * ss(1.36, 1.29, p[..., 2]), 0)
+    return p - st(0, soft_over(need) * ss(1.42, 1.35, p[..., 2]), 0)
 WV = Pm['wave']
 def wave(p, drop, phase, amp=1.):
     """soft S-waves that grow toward the tips.  Sideways each lock has its own phase; in depth all locks share one, so the
@@ -227,7 +227,7 @@ cap()
 def liner():
     nu, nv = 21, 12; u, v = np.meshgrid(np.linspace(-1, 1, nu), np.linspace(0, 1, nv)); x0, x1, y0, y1 = paint.INNER; Ps = []
     for k in LEN:
-        z = 1.475 - v * (1.475 - (TIP[k] + .105 + .04 * np.abs(np.sin(u * 10.2 + .4)) ** .7 * ss(.45, 1, v))); Ps.append(clear_back(curtain(u * (1.03 - .16 * ss(1.40, 1.25, z)), z, -.0125 - .004 * ss(1.40, 1.47, z) - .003 * np.cos(u * 20.4 + .8) * ss(1.45, 1.38, z)), .008))
+        z = 1.475 - v * (1.475 - (TIP[k] + (.030 if k == 'short' else .105) + (.018 if k == 'short' else .04) * np.abs(np.sin(u * 10.2 + .4)) ** .7 * ss(.45, 1, v))); Ps.append(clear_back(curtain(u * (1.03 - .16 * ss(1.40, 1.25, z)), z, -.0125 - .004 * ss(1.40, 1.47, z) - .003 * np.cos(u * 20.4 + .8) * ss(1.45, 1.38, z)), .008))
     P = np.stack(Ps); T = st((x0 + 4 + (u * .5 + .5) * (x1 - x0 - 8)) / TS, 1 - (y0 + 4 + v * (y1 - y0 - 8)) / TS); N = proxyN(P[0]); W = backW(P[0]); Cc = st(0 * v, .74 + 0 * v, 0 * v, 1 + 0 * v)
     for flip in (True, False): hair.add(P.reshape(3, -1, 3), (N if flip else nrm(st(-N[..., 0] * .4, -1 + 0 * v, 0 * v))).reshape(-1, 3), T.reshape(-1, 2), W, Cc.reshape(-1, 4), gridfaces(nu, nv, flip), 'liner')
 liner()
@@ -306,7 +306,7 @@ for nm, cfg in cfgs:
     bs = [b for b in JN if b.startswith('hair_' + nm + '_')]; ch.append(dict(name=nm, parent='head', bones=bs, tail_end=yup(JP[bs[-1]][2]), colliders=[] if nm.startswith('fringe') else ['head', 'neck', 'upperChest', 'shoulderL', 'shoulderR'], **cfg))
 json.dump({'axes': 'glTF Y up, metres, rest pose', 'note': 'Weights are in the mesh (JOINTS_0/WEIGHTS_0). stiffness, drag and gravity are starting values; tune in the app. Fringe chains are stiff and short: they only let the hem sway a few millimetres.',
            'triangles': cnt, 'default_hair_colour': Pm['base_colour_default'], 'chains': ch,
-           'colliders': [{'name': 'head', 'bone': 'head', 'type': 'sphere', 'centre': yup([0, .010, 1.490]), 'radius': .092}, {'name': 'neck', 'bone': 'neck', 'type': 'capsule', 'from': yup([0, .01, 1.38]), 'to': yup([0, .01, 1.30]), 'radius': .040},
-                         {'name': 'upperChest', 'bone': 'upperChest', 'type': 'capsule', 'from': yup([-.09, .005, 1.23]), 'to': yup([.09, .005, 1.23]), 'radius': .075},
-                         {'name': 'shoulderL', 'bone': 'leftUpperArm', 'type': 'sphere', 'centre': yup([.165, .01, 1.225]), 'radius': .068}, {'name': 'shoulderR', 'bone': 'rightUpperArm', 'type': 'sphere', 'centre': yup([-.165, .01, 1.225]), 'radius': .068}]},
+           'colliders': [{'name': 'head', 'bone': 'head', 'type': 'sphere', 'centre': yup([0, .006, 1.492]), 'radius': .101}, {'name': 'neck', 'bone': 'neck', 'type': 'capsule', 'from': yup([0, .0135, 1.365]), 'to': yup([0, .0135, 1.30]), 'radius': .052},
+                         {'name': 'upperChest', 'bone': 'upperChest', 'type': 'capsule', 'from': yup([-.03, -.006, 1.22]), 'to': yup([.03, -.006, 1.22]), 'radius': .090},
+                         {'name': 'shoulderL', 'bone': 'leftUpperArm', 'type': 'capsule', 'from': yup([.115, .012, 1.225]), 'to': yup([.175, .012, 1.165]), 'radius': .052}, {'name': 'shoulderR', 'bone': 'rightUpperArm', 'type': 'capsule', 'from': yup([-.115, .012, 1.225]), 'to': yup([-.175, .012, 1.165]), 'radius': .052}]},
           open(HERE + '/springs.json', 'w'), indent=1)

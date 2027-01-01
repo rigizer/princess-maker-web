@@ -175,19 +175,17 @@ function checkTurntable() {
 
 function checkSprings() {
   // 0.5초 동안 돌리고 놓은 뒤 0.1초마다 기울기를 적는다.
-  const swing = (hz, velocity) => {
+  const swing = (hz, velocity, group = "hair", short = 0) => {
     const bone = { quaternion: new Quaternion() };
-    const springs = createSprings(
-      [{ group: "hair", bones: ["hair_0"] }],
-      () => ({
-        bone,
-        rest: new Quaternion(),
-        toParent: new Quaternion(),
-        direction: new Vector3(0, -1, 0),
-        length: 0.2,
-        tail: new Vector3(0, 1.3, -0.15),
-      }),
-    );
+    const springs = createSprings([{ group, bones: ["hair_0"] }], () => ({
+      bone,
+      rest: new Quaternion(),
+      toParent: new Quaternion(),
+      direction: new Vector3(0, -1, 0),
+      length: 0.2,
+      tail: new Vector3(0, 1.3, -0.15),
+    }));
+    springs.trim(short);
     const trace = [];
     let elapsed = 0,
       last = 0,
@@ -205,6 +203,10 @@ function checkSprings() {
     assert.equal(moving, false, "머리카락은 결국 멎는다");
     return trace;
   };
+  // 짧은 뒷머리는 어깨에 닿지 않도록 더 좁게 흔들린다.
+  const widest = (short) =>
+    Math.max(...swing(60, 6, "back", short).map(Math.abs));
+  assert(widest(1) < widest(0) * 0.5);
   // 옷이 따로 정한 사슬에서는 소매를 더하고 마디별 한도를 따른다.
   const chains = findChains(
     new Map(),

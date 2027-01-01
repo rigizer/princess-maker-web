@@ -170,7 +170,7 @@
  "side": {
   "_note": "Face-framing locks, given for her left side and mirrored. path: x, y, z control points below the temple; tips: tip height for mid, short, long.",
   "tip_z": 1.225,
-  "short_tip_z": 1.335,
+  "short_tip_z": 1.345,
   "long_tip_z": 1.11,
   "locks": [
    {
@@ -268,7 +268,7 @@
     ],
     "tips": [
      1.225,
-     1.335,
+     1.345,
      1.11
     ],
     "amp": 1.5
@@ -371,8 +371,9 @@
  },
  "back": {
   "tip_z": 1.03,
-  "short_tip_z": 1.24,
-  "long_tip_z": 0.925
+  "short_tip_z": 1.345,
+  "long_tip_z": 0.925,
+  "_note_short": "short = a bob that ends above the shoulders and collar of the assembled figure (their highest point in the head frame is z 1.32 beside the neck, all ages)"
  },
  "curtain": {
   "_note": "Sections of the hanging mass by height: half-width, y of the back centre, depth from the back centre to the sides. Below the shoulders it is a shallow arc behind the back.",
@@ -443,7 +444,7 @@
    "note": "side flick above the shoulder",
    "th": 90,
    "tz": 0,
-   "fixed": 1.3,
+   "fixed": 1.35,
    "w": 0.05,
    "strip": 7,
    "off": 0.004,
@@ -682,7 +683,7 @@
   "texture": "../outfit/tex/gown_main.png",
   "texture_px": 2048,
   "rects": {
-   "_note": "The outfit's own bow patches in gown_main (outfit/pattern.py), pixels from the top left.",
+   "_note": "The outfit's own bow patches in gown_main (outfit/pattern.py keeps loop, tail and knot at these pixels), from the top left.",
    "loop": [
     1412,
     0,

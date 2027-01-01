@@ -113,7 +113,8 @@ export function createSprings(chains, describe) {
   const axis = new T.Vector3(),
     bend = new T.Vector3(),
     turn = new T.Quaternion();
-  let angular = 0;
+  let angular = 0,
+    hold = 1;
 
   function pose(i) {
     const { bone, rest, toParent, direction, length } = joints[i];
@@ -131,6 +132,10 @@ export function createSprings(chains, describe) {
 
   return {
     count: settings.length,
+    // 짧은 머리는 어깨 바로 위에서 끝나므로 옆으로 쓸리는 폭을 줄인다. short는 0에서 1.
+    trim(short) {
+      hold = 1 - 0.75 * short;
+    },
     measure() {
       measure();
       for (let i = 0; i < joints.length; i++) pose(i);
@@ -183,9 +188,10 @@ export function createSprings(chains, describe) {
         bend.addScaledVector(direction, -bend.dot(direction));
         const depth = bend.dot(outward);
         if (depth < -s.inward) bend.addScaledVector(outward, -s.inward - depth);
-        const size = bend.length();
-        if (size > s.limit) {
-          bend.multiplyScalar(s.limit / size);
+        const size = bend.length(),
+          limit = s.facing ? s.limit * hold : s.limit;
+        if (size > limit) {
+          bend.multiplyScalar(limit / size);
           speed[at] *= brake;
           speed[at + 1] *= brake;
           speed[at + 2] *= brake;

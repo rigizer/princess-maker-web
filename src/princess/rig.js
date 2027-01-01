@@ -353,6 +353,7 @@ export function createRig({ scene, config }) {
     const length = signed("length", settings.length);
     setMorph("hair_short", Math.max(0, -length));
     setMorph("hair_long", Math.max(0, length));
+    springs.trim(weights.hair_short);
     for (const [names, choice] of [
       [lids, settings.lids],
       [glints, settings.glint],

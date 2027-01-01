@@ -53,8 +53,9 @@ for s in (1, -1):
     def tw(P, u, v, i0=i0):
         W = np.zeros(u.shape + (NB,)); L = along(-v, [0, -.25, -.8]); W[..., 0] = L[..., 0]; W[..., i0] = L[..., 1]; W[..., i0 + 1] = L[..., 2]; return W.reshape(-1, NB)
     u, v = np.meshgrid(np.linspace(0, 1, 5), np.linspace(0, 1, 13)); P_ = tail(u, v); g = geo_normal(P_); out = g[..., 1].mean() > 0
+    # UV: the tail patch between its light edge and its white sheen, mirrored, so that the tails have the tone of the loops
     for fl in (False, True):                                     # both faces: the ribbon tails turn in the wind
-        bow.add(P_.reshape(-1, 3), ((g if out else -g) * (1 if not fl else -1)).reshape(-1, 3), RB('tail')(u, v).reshape(-1, 2), tw(P_, u, v), st(.6 * ss(0, .2, v) * (not fl), 1. if not fl else .6, 1., 1.).reshape(-1, 4), gridfaces(5, 13, out == fl))
+        bow.add((P_ - (g if out else -g) * (.0008 * fl)).reshape(-1, 3), ((g if out else -g) * (1 if not fl else -1)).reshape(-1, 3), RB('tail')(.20 + .20 * (1 - np.abs(2 * u - 1)), v).reshape(-1, 2), tw(P_, u, v), st(.6 * ss(0, .2, v) * (not fl), (.80 + .20 * ss(.02, .22, v)) if not fl else .6, 1., 1.).reshape(-1, 4), gridfaces(5, 13, out == fl))
 ball(bow, BP + [0, .024, 0], (.0135 * kb, .0125 * kb, .0165 * kb), 0, 7, 10)
 bow.UV[-1] = RB('knot')(np.full(len(bow.UV[-1]), .5), .05 + .9 * (1 - bow.UV[-1][:, 1]))
 # ---- tiara: a real little crown front with a crescent-and-star centrepiece ---------------------------------------------
