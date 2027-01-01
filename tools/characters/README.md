@@ -62,7 +62,7 @@ Chromium이 `/usr/bin/chromium`이 아니면 `CHROMIUM`에 경로를 지정합�
 
 ## 고칠 때 함께 볼 것
 
-- 옷의 뒤판이나 어깨를 바꾸면 `clearance.json`을 다시 잽니다. 스타일을 빌드하고 `$PYTHON clearance.py <스타일>`을 실행한 뒤 다시 빌드합니다. 표가 따로 있는 스타일은 `gothic`, `sailor`, `shrine`이고, 나머지는 `shared/hair/clearance.json`을 씁니다. 옷을 바꾸지 않았다면 다시 잴 필요가 없습니다. 표가 달라지면 머리 모양도 조금 달라집니다.
+- 옷의 뒤판이나 어깨를 바꾸면 `clearance.json`을 다시 잽니다. 스타일을 빌드하고 `$PYTHON clearance.py <스타일>`을 실행한 뒤 다시 빌드합니다. 표가 따로 있는 스타일은 `gothic`, `sailor`, `shrine`이고, 나머지는 `shared/hair/clearance.json`을 씁니다. 옷을 바꾸지 않았다면 다시 잴 필요가 없습니다. 표가 달라지면 머리 모양도 조금 달라집니다. `gothic`과 `sailor`의 표는 지금보다 앞선 의상에서 잰 값이므로, 다시 재면 머리가 조금 달라집니다. 바뀐 모습은 눈으로 확인합니다.
 - `sailor`의 코트를 바꾸면 빌드 기록에 나오는 `SKIRTW` 표를 `pose.py`에 옮깁니다. 모자의 위치는 `hair/caprim.py` 하나로 정하고 모자와 머리가 함께 씁니다.
 - `idol`의 `hair/params.json`은 `hair/params.py`가 쓰는 파일입니다. 수치는 `params.py`에서 바꾸고 실행합니다.
 - `elf`의 땋은 머리는 자세를 잡은 옷 위에 놓입니다. 자세나 옷을 바꾸면 머리 모양도 확인합니다.
