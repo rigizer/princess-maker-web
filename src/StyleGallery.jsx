@@ -110,7 +110,11 @@ export const StyleGallery = memo(function StyleGallery({
             aria-pressed={active === style.id}
             onClick={() => onSelect(style.id)}
           >
-            <Portrait style={style} />
+            {style.portrait ? (
+              <img src={style.portrait} alt="" />
+            ) : (
+              <Portrait style={style} />
+            )}
           </button>
         ))}
       </div>
