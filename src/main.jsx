@@ -25,6 +25,7 @@ import { StyleGallery } from "./StyleGallery";
 import {
   languages,
   change,
+  named,
   offered,
   range,
   shots,
@@ -256,11 +257,11 @@ function App() {
         <article key={title}>
           {keys.split(" ").map((k) => {
             if (!offered(p, k)) return null;
-            // 프린세스의 나이는 모델이 지원할 때만 보여 준다.
+            // 모델 파일이 있어야 하는 항목은 불러온 모델이 지원할 때만 보여 준다.
             if (
-              k === "age" &&
               !ageable &&
-              styles.find(({ id }) => id === p.styleId).age
+              styles.find(({ id }) => id === p.styleId).age &&
+              ["age", "tip", "lids", "glint", "pose"].includes(k)
             )
               return null;
             const a = range(p.styleId, k),
@@ -296,14 +297,19 @@ function App() {
                 ) : (
                   <div className="palette" data-field={k}>
                     {a.map((color, i) => {
-                      const choice = k === "mood" ? i : color;
+                      const choice = named(k) ? i : color;
                       return (
                         <button
                           key={color}
                           title={t[color] || color}
                           className={choice === v ? "selected" : ""}
                           style={{ background: color }}
-                          onClick={() => edit({ ...p, [k]: choice })}
+                          onClick={() => {
+                            edit({ ...p, [k]: choice });
+                            // 자세는 손이 보이는 구도에서, 표정은 얼굴 가까이에서 고른다.
+                            if (k === "pose") setShot("near");
+                            if (k === "mood") setShot("bust");
+                          }}
                         >
                           {t[color]}
                         </button>

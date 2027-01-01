@@ -541,6 +541,7 @@ canvas:active {
   input {
     margin: 10px 0 8px;
   }
+  .field:has(.palette:is([data-field="lids"], [data-field="glint"])),
   .field:has(.palette[data-field="skin"]) {
     display: grid;
     grid-template-columns: auto 1fr;
