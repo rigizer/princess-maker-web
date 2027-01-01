@@ -6,7 +6,7 @@ import { Quaternion, Vector3 } from "three";
 import { routeStandIn } from "./scripts/stand-in.mjs";
 import { createQuality, estimateRefresh } from "./src/quality.js";
 import { createTurntable } from "./src/turntable.js";
-import { createSprings } from "./src/princess/springs.js";
+import { createSprings, findChains } from "./src/princess/springs.js";
 
 const displays = [60, 90, 120, 144];
 checkQuality();
@@ -189,6 +189,26 @@ function checkSprings() {
     assert.equal(moving, false, "머리카락은 결국 멎는다");
     return trace;
   };
+  // 옷이 따로 정한 사슬에서는 소매를 더하고 마디별 한도를 따른다.
+  const chains = findChains(
+    new Map(),
+    [
+      { kind: "skirt", bones: ["skirt_0"] },
+      { kind: "hair", bones: ["hair_0"] },
+    ],
+    [
+      { bones: ["skirt_0"], maxAngleDeg: [6] },
+      { bones: ["sleeve_left"], maxAngleDeg: [14] },
+    ],
+  );
+  assert.deepEqual(
+    chains.map(({ group, limits }) => [group, limits?.[0]]),
+    [
+      ["skirt", 6],
+      ["hair", undefined],
+      ["sleeve", 14],
+    ],
+  );
   for (const velocity of [0.5, 6]) {
     const ideal = swing(960, velocity),
       peak = Math.max(...ideal.map(Math.abs));
@@ -390,6 +410,27 @@ async function checkPrincess(browser, url, errors) {
   await page.setViewportSize({ width: 1366, height: 800 });
   await page.getByText("Reset", { exact: true }).click();
   await settle();
+  // 정점색의 세기를 색으로 읽으면 화면이 초록으로 물든다.
+  const shot = (await page.locator("canvas").screenshot()).toString("base64");
+  const green = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(
+      await (await fetch("data:image/png;base64," + data)).blob(),
+    );
+    const canvas = new OffscreenCanvas(image.width, image.height),
+      context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const { data: rgba } = context.getImageData(
+      0,
+      0,
+      image.width,
+      image.height,
+    );
+    let count = 0;
+    for (let i = 0; i < rgba.length; i += 4)
+      if (rgba[i + 1] > rgba[i] + 40 && rgba[i + 1] > rgba[i + 2] + 40) count++;
+    return count;
+  }, shot);
+  assert(green < 20, `green pixels ${green}`);
   const first = await look();
   assert(first.calls <= 12, first.calls + " draw calls");
   for (const name of ["build_min", "waist_max", "jaw_min", "hair_long"])
@@ -447,6 +488,21 @@ async function checkPrincess(browser, url, errors) {
   });
   assert(least > 0.99, `wink ${least}`);
   assert(most > 0.5, `반대쪽 눈은 깜빡인다 ${most}`);
+
+  // 웃는 눈에는 깜빡임을 겹치지 않는다.
+  await page.getByText("Smile", { exact: true }).click();
+  await settle();
+  const smiling = await page.evaluate(async () => {
+    const { rig } = window.atelier.state;
+    let most = 0;
+    for (const end = performance.now() + 7000; performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      most = Math.max(most, rig.morph("blink_L"), rig.morph("blink_R"));
+    }
+    return [most, rig.morph("joy")];
+  });
+  assert.deepEqual(smiling, [0, 1]);
+  await page.getByText("Wink", { exact: true }).click();
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.waitForFunction(() => !window.atelier.state.awake);
@@ -586,6 +642,24 @@ async function checkAge(browser, url, errors) {
   assert.equal(await value("Age"), 17);
   for (const label of ["Bust", "Hips"])
     assert.equal(await slider(label).count(), 0);
+  // 나머지 체형 조절은 18세 미만에서도 모두 작동한다.
+  const read = (name) =>
+    page.evaluate((key) => window.atelier.state.rig.morph(key), name);
+  const before = [await value("Build"), await value("Waist")];
+  for (const [label, name] of [
+    ["Build", "build"],
+    ["Waist", "waist"],
+  ])
+    for (const [key, end] of [
+      ["Home", "_min"],
+      ["End", "_max"],
+    ]) {
+      await press(label, key);
+      assert.equal(await read(name + end), 1, label);
+    }
+  assert.equal(await slider("Arm length").count(), 1);
+  for (let i = 0; i < 4; i++) await page.getByTitle("Undo").click();
+  assert.deepEqual([await value("Build"), await value("Waist")], before);
   const neutral = (await look()).morphs;
   assert.equal(neutral.bust_min, 0);
   assert.equal(neutral.hips_max, 0);

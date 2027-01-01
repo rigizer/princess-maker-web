@@ -1,5 +1,5 @@
 // 자동 회전 중 프레임당 CPU 시간, 드로우콜, 삼각형, 할당량을 여섯 스타일에서 잰다.
-//   npm run bench -- [--root 폴더] [--dpr 3] [--cpu 4,6] [--seconds 3] [--stand-in] [--json 파일]
+//   npm run bench -- [--root 폴더] [--dpr 3] [--cpu 4,6] [--seconds 3] [--stand-in | --model 폴더] [--json 파일]
 // 드로우콜은 세기만 하고 삼각형 0개로 제출한다. 소프트웨어 GPU의 래스터 시간이
 // CPU 수치에 섞이지 않게 하기 위해서다. 실제 휴대폰의 fps는 ?fps=1로 확인한다.
 import { build, preview } from "vite";
@@ -16,6 +16,7 @@ const { values: options } = parseArgs({
     cpu: { type: "string", default: "4,6" },
     seconds: { type: "string", default: "3" },
     "stand-in": { type: "boolean", default: false },
+    model: { type: "string" },
     json: { type: "string" },
   },
 });
@@ -62,9 +63,9 @@ try {
       return drawArrays.call(this, mode, first, 0);
     };
   });
-  if (options["stand-in"]) {
+  if (options["stand-in"] || options.model) {
     const { routeStandIn } = await import("./stand-in.mjs");
-    await routeStandIn(page);
+    await routeStandIn(page, {}, options.model);
   }
   // 외곽선까지 포함한 최고 화질로 고정해 잰다.
   await page.goto(server.resolvedUrls.local[0] + "?quality=0");

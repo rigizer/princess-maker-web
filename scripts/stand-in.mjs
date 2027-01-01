@@ -1,5 +1,7 @@
 // 프린세스 모델 파일이 없어도 불러오기, 모프, 뼈, 재질 연결을 검사할 수 있게
 // 코드로만 만드는 시험용 마네킹. 외부 모델의 형상이나 수치는 쓰지 않는다.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import * as T from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 
@@ -100,6 +102,14 @@ export async function standIn() {
       "skinWeight",
       new T.Float32BufferAttribute(weight, 4),
     );
+    // 정점색은 색이 아니라 외곽선(R), 빛(G), 윤기(B)의 세기다.
+    geometry.setAttribute(
+      "color",
+      new T.Float32BufferAttribute(
+        Array.from({ length: position.count * 3 }, (_, i) => +(i % 3 === 1)),
+        3,
+      ),
+    );
     geometry.morphTargetsRelative = true;
     geometry.morphAttributes.position = Object.entries(morphs).map(
       ([key, move]) => {
@@ -115,7 +125,7 @@ export async function standIn() {
     );
     const mesh = new T.SkinnedMesh(
       geometry,
-      new T.MeshStandardMaterial({ name, ...options }),
+      new T.MeshStandardMaterial({ name, vertexColors: true, ...options }),
     );
     mesh.name = name + "_mesh";
     scene.add(mesh);
@@ -284,8 +294,14 @@ export async function standIn() {
   };
 }
 
-export async function routeStandIn(page, extra = {}) {
-  const { glb, config } = await standIn();
+// folder를 주면 시험용 마네킹 대신 그 폴더의 princess.json과 princess.glb를 쓴다.
+export async function routeStandIn(page, extra = {}, folder) {
+  const { glb, config } = folder
+    ? {
+        glb: readFileSync(join(folder, "princess.glb")),
+        config: JSON.parse(readFileSync(join(folder, "princess.json"))),
+      }
+    : await standIn();
   await page.route("**/models/princess.json", (route) =>
     route.fulfill({ json: { ...config, ...extra } }),
   );
