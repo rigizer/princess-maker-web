@@ -2,7 +2,7 @@
 // 법선만으로 빛을 계산한다. 모델을 만들 때 쓰는 보기 도구도 이 파일을 그대로 쓴다.
 import * as T from "three";
 
-const front = new T.Vector3(-0.3, 0.42, 0.86).normalize(),
+const front = new T.Vector3(-0.45, 0.44, 0.78).normalize(),
   up = new T.Vector3(0, 1, 0);
 const light = { value: front.clone() };
 export const lineScale = { value: 1 }; // 0이면 외곽선이 사라진다
@@ -26,36 +26,36 @@ export function setPixelSize(metres) {
 // 코사인. round: 법선을 공 모양으로 굽히는 정도(얼굴 전용).
 export const kinds = {
   skin: {
-    shade: "#f9d9e0",
+    shade: "#ffd3c6",
     ramp: [-0.45, 0.72],
     glow: "#ff9aa8",
     glowPower: 0.03,
-    rim: 0.1,
+    rim: 0.2,
     line: "#a8605f",
     width: 0.0009,
   },
   face: {
-    shade: "#f9d9e0",
+    shade: "#ffd6cc",
     ramp: [-0.7, 0.45],
     glow: "#ff9aa8",
     glowPower: 0.03,
     rim: 0.05,
-    line: "#a8605f",
-    width: 0.0008,
+    line: "#e2a9a0",
+    width: 0.0005,
     round: 0.9,
   },
   hair: {
-    shade: "#d9b3c4",
+    shade: "#e9b9a8",
     ramp: [-0.45, 0.65],
-    rim: 0.16,
-    gloss: 0.5,
+    rim: 0.2,
+    gloss: 0.8,
     line: "#8d5a68",
     width: 0.0009,
   },
   cloth: {
-    shade: "#c4bbec",
+    shade: "#b1a6e3",
     ramp: [-0.35, 0.8],
-    rim: 0.12,
+    rim: 0.22,
     line: "#77699c",
     width: 0.0009,
   },
@@ -178,12 +178,12 @@ void main() {
       float turnA = atan(vP.x, vP.z + 0.02);
       float clump = sin(turnA * 17.0) * 0.5 + sin(turnA * 29.0 + 1.3) * 0.5;
       float fine = sin(turnA * 83.0 + 0.7) * 0.5 + sin(turnA * 131.0) * 0.5;
-      float around = n.y - 0.50 + clump * 0.055 + fine * 0.03 + (luma - 0.7) * 0.08;
+      float around = n.y - 0.47 + clump * 0.055 + fine * 0.03 + (luma - 0.7) * 0.08;
       // 넓고 옅은 빛에 가닥마다 끊기는 짧고 밝은 선을 더한다.
-      float soft = exp(-around * around * 30.0);
+      float soft = exp(-around * around * 22.0);
       float tight = exp(-around * around * 330.0) * smoothstep(-0.15, 0.75, fine + clump * 0.55);
       float seen = smoothstep(0.15, 0.85, facing) * vMask.b * lit;
-      vec3 add = uGloss * seen * (soft * 0.22 * pale + tight * 1.5 * mix(pale, vec3(1.0), 0.6));
+      vec3 add = uGloss * seen * (soft * 0.42 * pale + tight * 1.9 * mix(pale, vec3(1.0), 0.6));
       // 흰색까지 남은 만큼만 더해 밝은 머리가 하얗게 날아가지 않는다.
       color += (1.0 - clamp(color, 0.0, 1.0)) * add;
     #endif

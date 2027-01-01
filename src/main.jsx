@@ -27,6 +27,7 @@ import {
   change,
   offered,
   range,
+  shots,
   styles,
   tabs,
   preset,
@@ -86,6 +87,7 @@ function App() {
   const [tab, select] = useState(0),
     [turntable] = useState(createTurntable),
     [zoom, setZoom] = useState(6.95),
+    [shot, setShot] = useState("near"),
     [auto, spin] = useState(false),
     // 나이 변형이 있는 프린세스 모델을 쓸 수 있는지. 불러온 뒤에 확정된다.
     [ageable, setAgeable] = useState(true);
@@ -106,6 +108,12 @@ function App() {
     const list = [...history.slice(0, index + 1), next].slice(-100);
     set(list);
     go(list.length - 1);
+  }
+  // 탭을 누르면 고치는 부분이 잘 보이는 구도로 옮긴다.
+  function open(i) {
+    select(i);
+    setShot(shots[i]);
+    if (styles.find(({ id }) => id === p.styleId).age) setZoom(6.95);
   }
   function rotate(value) {
     spin(false);
@@ -158,6 +166,7 @@ function App() {
         <Stage
           settings={p}
           zoom={zoom}
+          shot={shot}
           turntable={turntable}
           onTurn={rotate}
           loadingText={t.loading}
@@ -226,7 +235,7 @@ function App() {
           <button
             key={key}
             className={tab === i ? "active" : ""}
-            onClick={() => select(i)}
+            onClick={() => open(i)}
           >
             <Symbol />
             {t[key]}
@@ -312,6 +321,7 @@ function App() {
               edit(preset(p.styleId));
               rotate(0);
               setZoom(6.95);
+              setShot("near");
             }}
           >
             <RotateCcw />

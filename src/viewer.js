@@ -61,15 +61,20 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
   }
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const meter = query.has("fps") ? createMeter(canvas.parentElement) : null;
-  const view = { top: 0, span: 1, pixels: 1 },
+  const view = { top: 0, span: 1 }, // 지금 비추는 범위
+    goal = { top: 0, span: 1 }, // 다가갈 범위
+    from = { top: 0, span: 1 },
     insets = { top: 0, bottom: 0 };
   const pinned = /^\d$/.test(query.get("quality"))
     ? +query.get("quality")
     : null;
+  const glow = canvas.parentElement.querySelector(".glow");
   let quality = createQuality(devicePixelRatio, pinned),
     density = devicePixelRatio;
   let settings,
     zoom = 6.95,
+    shot = "near",
+    glide = 1, // 시점을 옮기는 정도. 1이면 다 옮긴 상태
     actor = null,
     rig = null, // 한 번 읽은 프린세스 모델
     opening = null,
@@ -82,6 +87,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     last = 0,
     sharpen = 0,
     sharp = false,
+    lit = "",
     closed = false;
 
   function wake() {
@@ -165,12 +171,39 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     resized = false;
   }
 
+  // 발밑의 빛과 등 뒤의 은은한 빛을 모델의 위치와 크기에 맞춘다.
+  function light(on) {
+    if (!glow) return;
+    const scale = height / view.span / 100,
+      next = on
+        ? `translate(${(width / 2).toFixed(1)}px,${((view.top * height) / view.span).toFixed(1)}px) scale(${scale.toFixed(4)})`
+        : "";
+    if (next === lit) return;
+    lit = next;
+    glow.style.opacity = on ? 1 : 0;
+    if (on) glow.style.transform = next;
+  }
+
+  // 지금 보이는 범위에서 새 구도로 부드럽게 옮긴다.
+  function move() {
+    if (actor && !edited) {
+      from.top = view.top;
+      from.span = view.span;
+      glide = reducedMotion.matches ? 1 : 0;
+    }
+    wake();
+  }
+
   function draw() {
     if (!width || !height) return;
     if (resized) fit();
     if (actor) {
-      view.pixels = renderer.getPixelRatio();
-      actor.frame(zoom, width, height, insets, view);
+      actor.frame(zoom, width, height, insets, goal, shot);
+      const t = glide * glide * (3 - 2 * glide);
+      view.top = T.MathUtils.lerp(from.top, goal.top, t);
+      view.span = T.MathUtils.lerp(from.span, goal.span, t);
+      actor.setPixelSize?.(view.span / height / renderer.getPixelRatio());
+      light(actor === rig);
       camera.top = view.top;
       camera.bottom = view.top - view.span;
       camera.left = (-view.span * width) / height / 2;
@@ -193,6 +226,8 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
     if (edited) previous = rebuild();
     turntable.advance(dt);
     const moving = actor?.update(dt, turntable.angle, reducedMotion.matches);
+    if (previous || !actor) glide = 1;
+    else if (glide < 1) glide = Math.min(1, glide + dt / 0.5);
     draw();
     if (previous) retire(previous);
     if (interval && !swapped) {
@@ -208,7 +243,7 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
       );
     } else quality.reset();
     request = 0;
-    if (turntable.auto || moving || edited)
+    if (turntable.auto || moving || edited || glide < 1)
       request = requestAnimationFrame(tick);
     else {
       last = 0;
@@ -263,9 +298,10 @@ export function createViewer(canvas, turntable, onLoading, onAgeable) {
       edited = true;
       wake();
     },
-    setZoom(next) {
-      zoom = next;
-      wake();
+    setCamera(nextShot, nextZoom) {
+      shot = nextShot;
+      zoom = nextZoom;
+      move();
     },
     // 회전을 시작하면 화면의 평균 fps를 처음부터 다시 잰다.
     resetMeter: () => meter?.reset(),

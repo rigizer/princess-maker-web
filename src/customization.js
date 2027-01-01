@@ -60,6 +60,8 @@ export const fields = {
   ],
   mood: ["normal", "wink", "smile"],
 };
+// 탭마다 프린세스를 비추는 구도
+export const shots = ["full", "bust", "bust", "full", "bust"];
 export const tabs = [
   ["body", PersonStanding, "age height build bust waist hips arm skin"],
   ["faceTab", VenetianMask, "face eyes skin"],
