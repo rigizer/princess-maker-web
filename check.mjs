@@ -2,6 +2,16 @@ import { createServer } from "vite";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { Quaternion, Vector3 } from "three";
+import { routeStandIn } from "./scripts/stand-in.mjs";
+import { createQuality, estimateRefresh } from "./src/quality.js";
+import { createTurntable } from "./src/turntable.js";
+import { createSprings } from "./src/princess/springs.js";
+
+const displays = [60, 90, 120, 144];
+checkQuality();
+checkTurntable();
+checkSprings();
 const server = await createServer({
   server: { host: "127.0.0.1", port: 0, hmr: false, watch: null },
 });
@@ -17,7 +27,10 @@ try {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(server.resolvedUrls.local[0]);
+  const url = server.resolvedUrls.local[0];
+  // 모델 파일이 없을 때의 동작을 먼저 본다.
+  await page.route("**/models/**", (route) => route.fulfill({ status: 404 }));
+  await page.goto(url + "?debug=1&quality=0");
   await page.waitForSelector("canvas");
   const portrait = (id) => page.locator(`[data-style-id="${id}"]`);
   const selected = () =>
@@ -86,9 +99,416 @@ try {
   for (let i = 0; i < 12; i++)
     await page.getByLabel("+30°", { exact: true }).click();
   assert.equal(await page.getByTitle("Auto rotate").innerText(), "0°");
+  await checkLoop(page, portrait);
+  await checkPrincess(browser, url, errors);
+  await checkJoinedHands(browser, url);
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {
   await browser?.close();
   await server.close();
+}
+
+function checkQuality() {
+  const run = (quality, fps, seconds) => {
+    quality.reset();
+    for (let i = 0; i < fps * seconds; i++) quality.sample(1000 / fps);
+  };
+  for (const hz of displays) {
+    const phone = createQuality(3);
+    assert.equal(phone.current.ratio, 2);
+    run(phone, hz, 20);
+    assert.equal(phone.level, 0);
+    run(phone, 62, 20); // 주사율보다 느려도 60fps를 지키면 화질을 유지한다.
+    assert.equal(phone.level, 0, `${hz}Hz`);
+    run(phone, 54, 0.7);
+    assert.equal(phone.level, 1, "60fps에 못 미치면 바로 낮춘다");
+    run(phone, hz, 2);
+    assert.equal(phone.level, 1, "한 번 빨라졌다고 바로 올리지 않는다");
+    run(phone, hz, 4);
+    assert.equal(phone.level, 0);
+    run(phone, 54, 0.7); // 올리자마자 다시 느려지면 더 오래 기다린다.
+    run(phone, hz, 5);
+    assert.equal(phone.level, 1);
+    phone.sample(180); // 한 번 멈칫한 것은 무시한다.
+    run(phone, 30, 0.7);
+    assert.equal(phone.level, 3, "크게 느리면 두 단계를 내린다");
+    const sorted = new Float32Array(100).fill(1000 / hz);
+    sorted.fill(2000 / hz, 90);
+    assert.equal(estimateRefresh(sorted), hz);
+  }
+  // 30fps로 제한된 기기에서는 화질을 낮춰도 이득이 없으므로 원래대로 돌린다.
+  const capped = createQuality(2);
+  run(capped, 30, 3.5);
+  assert.equal(capped.level, 0);
+  assert.equal(createQuality(1).current.ratio, 1);
+}
+
+function checkTurntable() {
+  for (const hz of displays) {
+    const turntable = createTurntable();
+    turntable.spin(true);
+    for (let i = 0; i < hz * 6.3; i++) turntable.advance(1 / hz);
+    assert(
+      Math.abs(turntable.angle - 180) < 0.5,
+      `${hz}Hz ${turntable.angle}°`,
+    );
+  }
+}
+
+function checkSprings() {
+  // 0.5초 동안 돌리고 놓은 뒤 0.1초마다 기울기를 적는다.
+  const swing = (hz, velocity) => {
+    const bone = { quaternion: new Quaternion() };
+    const springs = createSprings(
+      [{ group: "hair", bones: ["hair_0"] }],
+      () => ({
+        bone,
+        rest: new Quaternion(),
+        toParent: new Quaternion(),
+        direction: new Vector3(0, -1, 0),
+        length: 0.2,
+        tail: new Vector3(0, 1.3, -0.15),
+      }),
+    );
+    const trace = [];
+    let elapsed = 0,
+      last = 0,
+      moving = true;
+    while (trace.length < 15) {
+      springs.step(1 / hz, elapsed < 0.5 - 1e-6 ? velocity / hz : 0, 0, false);
+      elapsed += 1 / hz;
+      const mark = (trace.length + 1) * 0.1;
+      const now = bone.quaternion.z;
+      if (elapsed >= mark - 1e-6)
+        trace.push(now + (last - now) * (elapsed - mark) * hz);
+      last = now;
+    }
+    for (let i = 0; i < hz * 8; i++) moving = springs.step(1 / hz, 0, 0, false);
+    assert.equal(moving, false, "머리카락은 결국 멎는다");
+    return trace;
+  };
+  for (const velocity of [0.5, 6]) {
+    const ideal = swing(960, velocity),
+      peak = Math.max(...ideal.map(Math.abs));
+    assert(peak > 0.005);
+    for (const hz of displays)
+      swing(hz, velocity).forEach((value, i) =>
+        assert(
+          Math.abs(value - ideal[i]) < peak * 0.15,
+          `${hz}Hz ${velocity}rad/s ${i}: ${value} ${ideal[i]}`,
+        ),
+      );
+  }
+}
+
+async function checkLoop(page, portrait) {
+  const state = () =>
+    page.evaluate(() => {
+      const { awake, calls, frames, programs, memory } = window.atelier.state;
+      return { awake, calls, frames, programs, ...memory };
+    });
+  const asleep = () =>
+    page.waitForFunction(() => !window.atelier.state.awake, null, {
+      timeout: 5000,
+    });
+  const spin = page.getByTitle("Auto rotate");
+  for (let id = 0; id < 6; id++) {
+    await portrait(id).click();
+    await asleep();
+    const before = await state();
+    assert(before.calls <= 4, `style ${id}: ${before.calls} draw calls`);
+    await page.waitForTimeout(400);
+    assert.equal((await state()).frames, before.frames, "멈추면 그리지 않는다");
+    await page.getByLabel("Height").press("ArrowRight");
+    await asleep();
+    const after = await state();
+    assert(after.frames > before.frames);
+    assert.equal(after.geometries, before.geometries);
+    assert.equal(after.textures, before.textures);
+  }
+  // 회전은 시간에 비례하고, 그동안 각도 글자 말고는 DOM이 바뀌지 않는다.
+  await page.evaluate(() => {
+    window.changes = [];
+    new MutationObserver((records) => {
+      for (const { target } of records)
+        if (!target.parentElement?.closest(".angle"))
+          window.changes.push(target.className || target.nodeName);
+    }).observe(document.querySelector("main"), {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    });
+  });
+  await spin.click();
+  await page.waitForTimeout(300);
+  const read = () =>
+    page.evaluate(() => {
+      window.changes.length = 0;
+      return [
+        performance.now(),
+        parseInt(document.querySelector(".angle").textContent),
+      ];
+    });
+  const [t0, a0] = await read();
+  await page.waitForTimeout(2000);
+  const changes = await page.evaluate(() => window.changes.slice());
+  const [t1, a1] = await read();
+  assert.deepEqual(changes, []);
+  const speed = ((a1 - a0 + 360) % 360) / ((t1 - t0) / 1000);
+  assert(speed > 24 && speed < 33, `rotation ${speed}°/s`);
+  // 예약이 겹치면 한 화면 주기에 여러 번 그리게 된다.
+  const extra = await page.evaluate(async () => {
+    const before = window.atelier.state.frames;
+    let ticks = 0;
+    for (const end = performance.now() + 1500; performance.now() < end; ticks++)
+      await new Promise(requestAnimationFrame);
+    return window.atelier.state.frames - before - ticks;
+  });
+  assert(Math.abs(extra) <= 1, `frames beyond the display rate: ${extra}`);
+  // 탭이 가려지면 쉬고, 돌아오면 이어서 돈다.
+  const hide = (hidden) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => value,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  await hide(true);
+  assert.equal((await state()).awake, false);
+  await hide(false);
+  assert.equal((await state()).awake, true);
+  await spin.click();
+  await asleep();
+  await page.getByLabel("-30°", { exact: true }).click();
+}
+
+async function checkPrincess(browser, url, errors) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.message));
+  await routeStandIn(page);
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route("**/models/princess.json", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.addInitScript(() => (localStorage.lang = "en"));
+  await page.goto(url + "?debug=1&quality=0");
+  const portrait = (id) => page.locator(`[data-style-id="${id}"]`);
+  await portrait(4).click();
+  await page.getByText("Loading character").waitFor();
+  // 불러오는 동안 다른 스타일을 골라도 그 스타일이 남아야 한다.
+  await portrait(1).click();
+  await page.getByText("Loading character").waitFor({ state: "detached" });
+  release();
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => window.atelier.state.authored), false);
+  await portrait(4).click();
+  await page.waitForFunction(() => window.atelier.state.authored);
+
+  const look = () =>
+    page.evaluate(() => {
+      const { rig, camera, calls, memory, programs } = window.atelier.state;
+      const canvas = document.querySelector("canvas").getBoundingClientRect(),
+        dock = document.querySelector(".dock").getBoundingClientRect();
+      const place = (name) => rig.bones.get(name).matrixWorld.elements;
+      const row = (y) =>
+        canvas.top +
+        ((camera.top - y) / (camera.top - camera.bottom)) * canvas.height;
+      const column = (x) =>
+        canvas.left +
+        ((x - camera.left) / (camera.right - camera.left)) * canvas.width;
+      const morphs = {};
+      for (const name of [
+        ...["build", "bust", "waist", "hips", "jaw"].flatMap((key) => [
+          key + "_min",
+          key + "_max",
+        ]),
+        ...["hair_short", "hair_long", "blink_L", "blink_R", "joy"],
+      ])
+        morphs[name] = rig.morph(name);
+      const hand = place("leftHand"),
+        other = place("rightHand"),
+        elbow = place("leftLowerArm"),
+        head = place("head");
+      const scale = Math.hypot(head[0], head[1], head[2]);
+      return {
+        morphs,
+        calls,
+        programs,
+        memory: memory.geometries + "/" + memory.textures,
+        height: head[13] + (1.72 - 1.49) * scale,
+        headScale: scale,
+        handScale: Math.hypot(hand[0], hand[1], hand[2]),
+        forearm: Math.hypot(
+          hand[12] - elbow[12],
+          hand[13] - elbow[13],
+          hand[14] - elbow[14],
+        ),
+        hands: row(Math.min(hand[13], other[13]) - 0.17),
+        sides: [column(other[12] - 0.06), column(hand[12] + 0.06)],
+        face: [row(1.7 * (head[13] / 1.49)), row(head[13])],
+        dock: dock.top,
+        canvas: [canvas.top, canvas.left, canvas.right],
+      };
+    });
+  const settle = () => page.waitForTimeout(350);
+  const slide = async (label, key) => {
+    await page.getByLabel(label, { exact: true }).press(key);
+    await settle();
+  };
+  for (const [width, height] of [
+    [1366, 800],
+    [820, 1180],
+    [390, 844],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.getByText("Reset", { exact: true }).click();
+    const clear = async (name) => {
+      await settle();
+      const view = await look(),
+        where = `${name} ${width}x${height} ${JSON.stringify(view)}`;
+      assert(view.hands < view.dock, "손이 조작부에 가린다: " + where);
+      assert(view.face[1] < view.dock && view.face[0] > view.canvas[0], where);
+      assert(
+        view.sides[0] > view.canvas[1] && view.sides[1] < view.canvas[2],
+        where,
+      );
+    };
+    await clear("default");
+    await slide("Height", "End");
+    await slide("Arm length", "End");
+    await clear("tallest");
+  }
+
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await page.getByText("Reset", { exact: true }).click();
+  await settle();
+  const first = await look();
+  assert(first.calls <= 12, first.calls + " draw calls");
+  for (const name of ["build_min", "waist_max", "jaw_min", "hair_long"])
+    assert.equal(first.morphs[name], 0);
+  for (const [key, meters] of [
+    ["End", 1.9],
+    ["Home", 1.5],
+  ]) {
+    await slide("Height", key);
+    const view = await look();
+    assert(Math.abs(view.height - meters) < 0.004, `${view.height} m`);
+    assert(Math.abs(view.headScale - 1) < 0.05, "머리는 크게 변하지 않는다");
+    assert(Math.abs(view.handScale - 1) < 0.05, "손은 크게 변하지 않는다");
+  }
+  await page.getByText("Reset", { exact: true }).click();
+  await slide("Arm length", "End");
+  const long = await look();
+  assert(Math.abs(long.forearm / first.forearm - 70 / 59) < 0.01);
+  assert(Math.abs(long.handScale - 1) < 0.01);
+  for (const [label, name] of [
+    ["Build", "build"],
+    ["Bust", "bust"],
+    ["Waist", "waist"],
+    ["Hips", "hips"],
+  ]) {
+    await slide(label, "End");
+    assert.equal((await look()).morphs[name + "_max"], 1);
+    await slide(label, "Home");
+    const { morphs } = await look();
+    assert.equal(morphs[name + "_min"], 1);
+    assert.equal(morphs[name + "_max"], 0);
+  }
+  const edited = await look();
+  assert.equal(
+    edited.memory,
+    first.memory,
+    "슬라이더가 모델을 다시 만들지 않는다",
+  );
+  assert.equal(edited.programs, first.programs);
+
+  // 감은 눈은 깜빡임이 지나가는 동안에도 뜨이지 않는다.
+  await page.getByText("Mood", { exact: true }).click();
+  await page.getByText("Wink", { exact: true }).click();
+  await settle();
+  const [least, most] = await page.evaluate(async () => {
+    const { rig } = window.atelier.state;
+    let least = 1,
+      most = 0;
+    for (const end = performance.now() + 7000; performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      least = Math.min(least, rig.morph("blink_L"));
+      most = Math.max(most, rig.morph("blink_R"));
+    }
+    return [least, most];
+  });
+  assert(least > 0.99, `wink ${least}`);
+  assert(most > 0.5, `반대쪽 눈은 깜빡인다 ${most}`);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => !window.atelier.state.awake);
+  const calm = await look();
+  assert.equal(calm.morphs.blink_R, 0);
+  assert.equal(calm.morphs.blink_L, 1);
+  // 스타일을 오가도 GPU 자원이 쌓이지 않는다.
+  const counts = [];
+  for (let i = 0; i < 3; i++) {
+    await portrait(0).click();
+    await settle();
+    counts.push(
+      await page.evaluate(() => JSON.stringify(window.atelier.state.memory)),
+    );
+    await portrait(4).click();
+    await settle();
+  }
+  assert.equal(new Set(counts).size, 1, counts.join(" "));
+  await page.goto(url + "?fps=1");
+  await portrait(0).click();
+  await page.locator(".dock button:has(.lucide-orbit)").click();
+  await page.waitForFunction(() =>
+    /fps[\s\S]*draws/.test(document.querySelector(".meter")?.textContent),
+  );
+  await context.close();
+}
+
+// 손을 앞에 모은 자세에서는 팔 길이를 바꿔도 손이 떨어지거나 지나치지 않는다.
+async function checkJoinedHands(browser, url) {
+  const page = await browser.newPage();
+  await routeStandIn(page, {
+    pose: {
+      leftUpperArm: [0, 0, -70],
+      rightUpperArm: [0, 0, 70],
+      leftLowerArm: [0, 0, -130],
+      rightLowerArm: [0, 0, 130],
+    },
+  });
+  await page.addInitScript(() => (localStorage.lang = "en"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(url + "?debug=1&quality=0");
+  await page.locator('[data-style-id="4"]').click();
+  await page.waitForFunction(() => window.atelier.state.authored);
+  const places = () =>
+    page.evaluate(() =>
+      ["leftHand", "rightHand", "leftLowerArm"].map((name) =>
+        Array.from(
+          window.atelier.state.rig.bones
+            .get(name)
+            .matrixWorld.elements.slice(12, 15),
+        ),
+      ),
+    );
+  const gap = (a, b) => Math.hypot(...a.map((value, i) => value - b[i]));
+  const before = await places();
+  assert(Math.abs(before[0][0]) < 0.16);
+  for (const key of ["End", "Home"]) {
+    await page.getByLabel("Arm length").press(key);
+    await page.waitForTimeout(400);
+    const after = await places();
+    assert(gap(after[0], before[0]) < 0.003, `${key} ${after}`);
+    assert(gap(after[1], before[1]) < 0.003, `${key} ${after}`);
+    assert(gap(after[2], before[2]) > 0.01, "팔꿈치가 길이 차이를 맡는다");
+  }
+  await page.close();
 }
