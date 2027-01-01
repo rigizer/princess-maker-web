@@ -158,6 +158,11 @@ export async function standIn() {
     hips_min: widen(0.9, 0.12, -0.15),
     hips_max: widen(0.9, 0.12, 0.12),
   };
+  const ages = {
+    age_young: (x, y, z) => [-0.06 * x * (y < 1.35), 0, -0.06 * z],
+    age_mature: (x, y, z) => [0.03 * x * (y < 1.35), 0, 0.03 * z],
+  };
+  const gown = { ...shape, ...ages };
   const limbs = [1, -1].flatMap((s) => [
     new T.CapsuleGeometry(0.034, 0.5, 6, 14, 14)
       .rotateZ(Math.PI / 2)
@@ -174,7 +179,7 @@ export async function standIn() {
       ...limbs,
     ),
     /^(upperChest|neck|head|left|right)/,
-    { build_min: shape.build_min, build_max: shape.build_max },
+    { build_min: shape.build_min, build_max: shape.build_max, ...ages },
     { color: "#ffffff" },
   );
   const jaw = (sign) => (x, y) => [sign * x * 0.16 * bump(y, 1.52, 0.04), 0, 0];
@@ -184,7 +189,12 @@ export async function standIn() {
       .scale(0.088, 0.115, 0.1)
       .translate(0, 1.6, 0),
     /^head$/,
-    { jaw_min: jaw(-1), jaw_max: jaw(1) },
+    {
+      jaw_min: jaw(-1),
+      jaw_max: jaw(1),
+      age_young: jaw(0.6),
+      age_mature: jaw(-0.5),
+    },
   );
   const lid = (side) => (x, y) =>
     Math.sign(x) === side ? [0, (1.598 - y) * 0.94, 0] : [0, 0, 0];
@@ -201,6 +211,7 @@ export async function standIn() {
     {
       blink_L: lid(1),
       blink_R: lid(-1),
+      age_young__blink_L: lid(1),
       smile: () => [0, 0, 0],
       joy: (x, y) => [0, (1.606 - y) * 0.94, 0],
     },
@@ -245,7 +256,7 @@ export async function standIn() {
       64,
     ),
     /^(hips|spine|chest|upperChest|skirt_)/,
-    shape,
+    gown,
     { side: T.DoubleSide },
   );
   add(
@@ -254,7 +265,7 @@ export async function standIn() {
       .rotateX(Math.PI / 2)
       .translate(0, 1.33, 0),
     /^upperChest$/,
-    shape,
+    gown,
     { color: "#fff2df" },
   );
   add(
